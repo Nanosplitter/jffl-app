@@ -88,12 +88,25 @@ def relaunch():
     os.execve(uv, [uv, "run", "--frozen", "--python", "3.13", "python", str(ROOT / "bot.py")], env)
 
 
+def node_major(binary):
+    completed = subprocess.run(
+        [str(binary), "-p", "process.versions.node"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    major = completed.stdout.strip().split(".")[0]
+    return int(major) if completed.returncode == 0 and major.isdigit() else 0
+
+
 def node_binary():
     bundled = NODE_HOME / "bin" / "node"
-    if bundled.exists():
+    if bundled.is_file() and node_major(bundled) >= 22:
         return bundled
     found = shutil.which("node")
-    return Path(found) if found else None
+    if found and node_major(found) >= 22:
+        return Path(found)
+    return None
 
 
 def ensure_node():
@@ -119,7 +132,7 @@ def ensure_node():
 
 
 def ensure_charts():
-    wanted = " ".join(CHART_PACKAGES)
+    wanted = "node{0} {1}".format(NODE_VERSION, " ".join(CHART_PACKAGES))
     if STAMP.is_file() and STAMP.read_text().strip() == wanted and (ROOT / "node_modules" / "sharp").exists():
         return
     print("Installing chart libraries", flush=True)
