@@ -443,8 +443,7 @@ the Discord developer portal. The bot role also needs Send Messages, Create Publ
 Threads, and Send Messages in Threads. Then leave this running:
 
 ```powershell
-python3 -m pip install -r discord_bot/requirements.txt
-python3 -m discord_bot.live
+uv run --python 3.13 python -m discord_bot.live
 ```
 
 A message that @mentions JAI is answered with the same archive agent as the site.
@@ -457,6 +456,18 @@ reply holds suggested follow-ups as buttons, and a typed reply in that thread
 continues the conversation without another mention. Questions are sent to Gemini.
 The bot stops answering for the day after 60 questions, and after 40 from one
 person. Thread history is kept in `discord_bot/threads.json`, which is gitignored.
+
+The hosted copy runs on the existing PebbleHost server. The panel start file is
+the root `bot.py`. That file downloads uv, and uv installs Python 3.13 and the
+packages in `pyproject.toml`. The root `requirements.txt` is intentionally empty
+so the host's own installer does not reinstall the previous bot. `bot.py` also
+downloads Node, because chart pictures are drawn by the archive script, then
+starts the bot. Git Management tracks `https://github.com/Nanosplitter/jffl-app`
+branch `main` and pulls when the server restarts. The running bot also checks
+that branch about every 90 seconds and restarts through uv after a fast-forward,
+so a push to `main` reaches the server without a panel click. Keys stay in
+`functions/.env.local` on that server. That file is gitignored, so a pull leaves
+it in place. Do not commit it.
 
 ## Costs and limitations
 

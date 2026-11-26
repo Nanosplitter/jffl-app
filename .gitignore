@@ -1,4 +1,6 @@
 node_modules/
+.cache/
+.venv/
 dist/
 functions-social/lib/
 functions-social/shell/
