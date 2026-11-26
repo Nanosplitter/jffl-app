@@ -435,7 +435,23 @@ python3 -m discord_bot
 
 Each role is `Manager (Team)`, mentionable, and not hoisted, so league colors still
 show. The question is “What team are you on?”. One answer assigns that role.
-Running it again updates the question in place. Live commands belong in this package.
+Running it again updates the question in place.
+
+To answer questions, install the live dependency, add `GEMINI_API_KEY` to
+`functions/.env.local`, and turn on the Message Content intent for the bot in
+the Discord developer portal. The bot role also needs Send Messages, Create Public
+Threads, and Send Messages in Threads. Then leave this running:
+
+```powershell
+python3 -m pip install -r discord_bot/requirements.txt
+python3 -m discord_bot.live
+```
+
+A message that @mentions JAI is answered with the same archive agent as the site.
+The reply stays in the channel, and a thread under it takes follow-ups without
+another mention. Questions are sent to Gemini. The bot stops answering for the day
+after 60 questions, and after 40 from one person. Thread history is kept in
+`discord_bot/threads.json`, which is gitignored.
 
 ## Costs and limitations
 

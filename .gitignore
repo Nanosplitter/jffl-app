@@ -17,3 +17,5 @@ functions/local-data.json
 tsconfig.tsbuildinfo
 tmp/
 ask-eval-output/
+discord_bot/threads.json
+discord_bot/threads.json.tmp

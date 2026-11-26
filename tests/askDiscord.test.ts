@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { presentTurn } from '../scripts/ask-discord.ts';
+import { runAgent, type ModelContent, type ModelFunctionCall, type ModelLike, type ModelResponse } from '../src/history/askAgent.ts';
+import { buildLiveSeason } from '../src/history/liveSeason.ts';
+import { createSession } from '../src/history/askRuntime.ts';
+import { parseArchive, type ArchiveFile } from '../src/history/stats.ts';
+import type { LeagueRosterSnapshot, LeagueSummary } from '../src/types.ts';
+
+const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
+const archive = parseArchive(read('../src/history/archive.json') as ArchiveFile);
+const summaries = read('../tests/fixtures/week3-summaries.json') as Partial<Record<'premier' | 'championship' | 'league-one', LeagueSummary>>;
+const rosters = read('../tests/fixtures/week3-rosters.json') as Partial<Record<'premier' | 'championship' | 'league-one', LeagueRosterSnapshot>>;
+const live = buildLiveSeason(summaries, rosters);
+
+interface Step { text?: string; calls?: ModelFunctionCall[] }
+
+function fakeModel(steps: Step[]): ModelLike {
+  let requests = 0;
+  return {
+    async generateContentStream() {
+      const step = steps[requests];
+      requests += 1;
+      if (!step) throw new Error('script exhausted');
+      const text = step.text ?? '';
+      const calls = step.calls ?? [];
+      const parts = [
+        ...(text ? [{ text }] : []),
+        ...calls.map(call => ({ functionCall: { name: call.name, args: call.args ?? {} } })),
+      ];
+      const final: ModelResponse = { text: () => text, functionCalls: () => (calls.length ? calls : undefined), candidates: [{ content: { role: 'model', parts } }] };
+      async function* chunks() { yield final; }
+      return { stream: chunks(), response: Promise.resolve(final) };
+    },
+  };
+}
+
+test('a discord turn is plain text, a card line, a share link, and the history to continue', async () => {
+  assert.ok(live);
+  const session = createSession({ ...archive, live });
+  const contents: ModelContent[] = [];
+  const result = await runAgent({
+    model: fakeModel([
+      { calls: [{ name: 'query_seasons', args: { filters: [{ field: 'superBowlChamp', op: 'eq', value: '1' }], groupBy: ['team'], aggregates: [{ fn: 'count', as: 'titles' }], sort: [{ field: 'titles', dir: 'desc' }], limit: 5 } }] },
+      { calls: [{ name: 'render_chart', args: { type: 'bar', title: 'Titles', datasetId: 'ds1', x: 'team', y: ['titles'] } }] },
+      { calls: [{ name: 'show_card', args: { kind: 'standings', league: 'Premier' } }] },
+      { text: '{premier}Jeff{/premier} has the most.\nFollow-ups: Who is second?' },
+    ]),
+    session, contents, message: 'Who won the most Superbowls?',
+  });
+  const turn = await presentTurn({ result, session, contents, question: 'Who won the most Superbowls?', origin: 'https://example.test', liveMissing: false });
+  assert.match(turn.answer, /Jeff has the most/);
+  assert.equal(turn.answer.includes('{premier}'), false);
+  assert.deepEqual(turn.followUps, ['Who is second?']);
+  assert.equal(turn.cards.length, 1);
+  assert.match(turn.cards[0].facts, /Premier League/);
+  assert.equal(turn.cards[0].url.startsWith('https://example.test/league/premier'), true);
+  assert.ok(turn.chartUrl?.startsWith('https://example.test/archive/ask/share#'));
+  assert.ok(turn.contents.some(item => item.role === 'user'));
+  assert.ok(turn.sources.some(item => item.source.tool === 'query_seasons'));
+  assert.equal(turn.notice, null);
+  assert.ok(turn.turns >= 1);
+});
