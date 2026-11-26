@@ -4,7 +4,7 @@ from pathlib import Path
 
 from discord_bot.talk import (
     COOLDOWN, DAILY_SERVER_LIMIT, DAILY_USER_LIMIT, MAX_TURNS, THREAD_FULL, TOO_LONG,
-    Limits, ThreadStore, mentions_bot, pack_messages, question_text, reply_parts, route, thread_name,
+    Limits, ThreadStore, follow_button, follow_question, lead, mentions_bot, pack_messages, question_text, reply_parts, route, thread_name,
 )
 
 
@@ -25,19 +25,34 @@ class TalkTests(unittest.TestCase):
         self.assertEqual(route(True, False, False, "who is second?"), "ignore")
         self.assertEqual(route(True, False, True, "a new question"), "new")
 
-    def test_replies_keep_a_chart_link_whole_and_fit_discord(self):
+    def test_replies_are_the_answer_and_fit_discord(self):
         parts = reply_parts({
             "answer": "Jeff has the most.",
             "cards": [{"facts": "Premier League after week 2: 1. Jason 2-0", "url": "https://example.test/league/premier"}],
-            "chartUrl": "https://example.test/archive/ask/share#abc",
             "followUps": ["Who is second?"],
         })
         messages = pack_messages(parts)
         self.assertTrue(all(len(message) <= 2000 for message in messages))
         self.assertIn("Jeff has the most.", messages[0])
-        self.assertTrue(any("https://example.test/archive/ask/share#abc" in message for message in messages))
+        self.assertIn("https://example.test/league/premier", messages[0])
+        self.assertNotIn("Follow-ups", "\n".join(messages))
+        self.assertNotIn("Who is second?", "\n".join(messages))
         huge = pack_messages([f"Chart: https://example.test/{'a' * 3000}"])
         self.assertEqual(huge, ["The chart is too large to link here. The answer above still stands."])
+
+    def test_a_follow_up_button_keeps_the_question(self):
+        label, custom_id = follow_button("Who is second?")
+        self.assertEqual(label, "Who is second?")
+        self.assertEqual(follow_question(custom_id), "Who is second?")
+        self.assertIsNone(follow_button("   "))
+        long = follow_button("Q" * 200)
+        self.assertIsNotNone(long)
+        assert long is not None
+        self.assertLessEqual(len(long[0]), 80)
+        self.assertLessEqual(len(long[1]), 100)
+        self.assertTrue(long[1].startswith("jai:fu:"))
+        headed = lead("Who is second?", ["Jeff is second."])
+        self.assertEqual(headed, ["**Who is second?**\n\nJeff is second."])
 
     def test_limits_pause_a_burst_and_stop_at_the_daily_caps(self):
         limits = Limits()

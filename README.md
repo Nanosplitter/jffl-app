@@ -448,10 +448,12 @@ python3 -m discord_bot.live
 ```
 
 A message that @mentions JAI is answered with the same archive agent as the site.
-The reply stays in the channel, and a thread under it takes follow-ups without
-another mention. Questions are sent to Gemini. The bot stops answering for the day
-after 60 questions, and after 40 from one person. Thread history is kept in
-`discord_bot/threads.json`, which is gitignored.
+The reply stays in the channel. A chart is attached as an image. A seed or place
+number in front of a name is sent as a superscript digit. A thread under the
+reply holds suggested follow-ups as buttons, and a typed reply in that thread
+continues the conversation without another mention. Questions are sent to Gemini.
+The bot stops answering for the day after 60 questions, and after 40 from one
+person. Thread history is kept in `discord_bot/threads.json`, which is gitignored.
 
 ## Costs and limitations
 

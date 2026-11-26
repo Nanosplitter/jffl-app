@@ -36,7 +36,7 @@ function fakeModel(steps: Step[]): ModelLike {
   };
 }
 
-test('a discord turn is plain text, a card line, a share link, and the history to continue', async () => {
+test('a discord turn is plain text, a card line, a chart image, and the history to continue', async () => {
   assert.ok(live);
   const session = createSession({ ...archive, live });
   const contents: ModelContent[] = [];
@@ -45,18 +45,22 @@ test('a discord turn is plain text, a card line, a share link, and the history t
       { calls: [{ name: 'query_seasons', args: { filters: [{ field: 'superBowlChamp', op: 'eq', value: '1' }], groupBy: ['team'], aggregates: [{ fn: 'count', as: 'titles' }], sort: [{ field: 'titles', dir: 'desc' }], limit: 5 } }] },
       { calls: [{ name: 'render_chart', args: { type: 'bar', title: 'Titles', datasetId: 'ds1', x: 'team', y: ['titles'] } }] },
       { calls: [{ name: 'show_card', args: { kind: 'standings', league: 'Premier' } }] },
-      { text: '{premier}Jeff{/premier} has the most.\nFollow-ups: Who is second?' },
+      { text: '{#1}{premier}Jeff{/premier} has the most. {#12}Jason is next.\nFollow-ups: Who is second?' },
     ]),
     session, contents, message: 'Who won the most Superbowls?',
   });
   const turn = await presentTurn({ result, session, contents, question: 'Who won the most Superbowls?', origin: 'https://example.test', liveMissing: false });
-  assert.match(turn.answer, /Jeff has the most/);
+  assert.match(turn.answer, /¹Jeff has the most/);
+  assert.match(turn.answer, /¹²Jason is next/);
   assert.equal(turn.answer.includes('{premier}'), false);
+  assert.equal(turn.answer.includes('{#1}'), false);
   assert.deepEqual(turn.followUps, ['Who is second?']);
   assert.equal(turn.cards.length, 1);
   assert.match(turn.cards[0].facts, /Premier League/);
   assert.equal(turn.cards[0].url.startsWith('https://example.test/league/premier'), true);
-  assert.ok(turn.chartUrl?.startsWith('https://example.test/archive/ask/share#'));
+  assert.equal(turn.charts.length, 1);
+  assert.equal(turn.charts[0].title, 'Titles');
+  assert.equal(Buffer.from(turn.charts[0].png, 'base64').subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   assert.ok(turn.contents.some(item => item.role === 'user'));
   assert.ok(turn.sources.some(item => item.source.tool === 'query_seasons'));
   assert.equal(turn.notice, null);

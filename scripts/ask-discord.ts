@@ -12,31 +12,45 @@ import { buildSystemPrompt, TOOL_DECLARATIONS, type LivePromptInfo } from '../sr
 import { describeCard } from '../src/history/askCards.ts';
 import { createSession, restoreSources, type Session } from '../src/history/askRuntime.ts';
 import { parseAnswer } from '../src/history/answerText.ts';
+import { resolveChart } from '../src/history/chartBuild.ts';
+import { DARK_THEME, createColorMap } from '../src/history/chartKit.ts';
+import { datasetOf } from '../src/history/askRuntime.ts';
 import { buildLiveSeason } from '../src/history/liveSeason.ts';
-import { archiveStamp, encodeShare, packChart, shareUrl, usesLiveData } from '../src/history/share.ts';
 import { parseArchive, type ArchiveFile } from '../src/history/stats.ts';
 import type { Source } from '../src/history/askTools.ts';
 import { LEAGUES, type LeagueRosterSnapshot, type LeagueSlug, type LeagueSummary } from '../src/types.ts';
+import { renderChartPng } from './chartImage.ts';
 
 const MODEL = process.env.GEMINI_MODEL?.trim() || 'gemini-3.8-flash';
 const ORIGIN = (process.env.SITE_ORIGIN?.trim() || 'https://jffl.org').replace(/\/$/, '');
 const ROOT = new URL('..', import.meta.url);
 
 export interface DiscordCard { facts: string; url: string }
+export interface DiscordChart { title: string; png: string }
 export interface DiscordTurn {
   answer: string;
   followUps: string[];
   cards: DiscordCard[];
-  chartUrl: string | null;
+  charts: DiscordChart[];
   contents: ModelContent[];
   sources: Array<{ id: string; source: Source }>;
   turns: number;
   notice: string | null;
 }
 
+const SUPERSCRIPT = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+
+/** Discord has no superscript style. These digits render raised, which is how a seed sits by a name. */
+const superscript = (value: string) => value.replace(/\d/g, digit => SUPERSCRIPT[Number(digit)]);
+
+const runText = (part: { text: string; bold: boolean; mark?: boolean }) => {
+  const text = part.mark ? superscript(part.text) : part.text;
+  return part.bold && text ? `**${text}**` : text;
+};
+
 const plain = (text: string) => parseAnswer(text).map(block => block.type === 'p'
-  ? block.inline.map(part => part.text).join('')
-  : block.items.map(item => `• ${item.map(part => part.text).join('')}`).join('\n')).join('\n\n').trim();
+  ? block.inline.map(runText).join('')
+  : block.items.map(item => `• ${item.map(runText).join('')}`).join('\n')).join('\n\n').trim();
 
 export async function presentTurn(options: {
   result: AgentResult;
@@ -60,27 +74,26 @@ export async function presentTurn(options: {
     const path = described.url.startsWith('/') ? described.url : `/${described.url}`;
     return [{ facts: described.facts, url: `${origin}${path}` }];
   });
-  let chartUrl: string | null = null;
-  if (options.result.charts.length) {
+  const charts: DiscordChart[] = [];
+  const color = createColorMap(() => DARK_THEME.palette);
+  for (const chart of options.result.charts) {
     try {
-      const specs = options.result.charts.map(chart => chart.spec);
-      const packed = options.result.charts.map(chart => packChart(options.session, chart.spec));
-      const cardSpecs = options.result.cards.map(card => card.spec);
-      const asOf = options.session.ctx.archive.live?.asOf;
-      const live = asOf && (cardSpecs.length || usesLiveData(options.session, specs)) ? { l: asOf } : {};
-      const encoded = await encodeShare({
-        v: 1, a: archiveStamp(options.session.ctx.archive), ...live,
-        q: options.question.slice(0, 300), t: answer.slice(0, 1200), c: packed,
-        ...(cardSpecs.length ? { k: cardSpecs } : {}),
+      const resolved = resolveChart(chart.spec, {
+        dataset: id => datasetOf(options.session, id),
+        archive: options.session.ctx.archive,
+        theme: DARK_THEME,
+        color,
       });
-      chartUrl = shareUrl(origin, encoded);
-    } catch {
-      chartUrl = null;
+      if (resolved.kind !== 'echarts' || !resolved.option) continue;
+      const png = await renderChartPng(resolved.option, resolved.title, resolved.subtitle, resolved.height);
+      charts.push({ title: resolved.title, png: png.toString('base64') });
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : 'The chart could not be drawn.');
     }
   }
   const contents = trimHistory(fitHistory(options.contents));
   return {
-    answer, followUps: split.followUps, cards, chartUrl, contents,
+    answer, followUps: split.followUps, cards, charts, contents,
     sources: [...options.session.sources].map(([id, source]) => ({ id, source })),
     turns: turnCount(contents), notice,
   };

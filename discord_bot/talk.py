@@ -20,8 +20,10 @@ USER_LIMIT = "You have asked a lot of questions today. Please come back tomorrow
 SERVER_LIMIT = "JAI has answered a lot of questions today. Please come back tomorrow."
 COOLDOWN = "One moment before the next question."
 TOO_LONG = f"Please keep questions under {MAX_INPUT_CHARS} characters."
-THREAD_HINT = "Follow-ups here do not need another @mention."
 CHART_TOO_BIG = "The chart is too large to link here. The answer above still stands."
+FOLLOW_PREFIX = "jai:fu:"
+BUTTON_LABEL = 80
+BUTTON_ID = 100
 FAILED = "Something went wrong while answering. Please try again."
 BUSY = "The assistant is busy or has reached its daily limit. Please try again in a little while."
 SETUP = "JAI is not set up to answer yet."
@@ -66,14 +68,34 @@ def reply_parts(payload: dict) -> list[str]:
             cards.append(facts or url)
     if cards:
         parts.append("\n\n".join(cards))
-    chart = payload.get("chartUrl")
-    if isinstance(chart, str) and chart.strip():
-        parts.append(f"Chart: {chart.strip()}")
-    follow_ups = [str(item).strip() for item in payload.get("followUps") or [] if str(item).strip()]
-    if follow_ups:
-        lines = "\n".join(f"• {item}" for item in follow_ups[:3])
-        parts.append(f"Follow-ups:\n{lines}")
     return parts
+
+
+def follow_button(question: str) -> tuple[str, str] | None:
+    """A button label and the custom id that stores the question. Discord caps both."""
+    text = " ".join(question.split())
+    if not text:
+        return None
+    stored = text[: BUTTON_ID - len(FOLLOW_PREFIX)]
+    label = stored if len(stored) <= BUTTON_LABEL else stored[: BUTTON_LABEL - 1].rstrip() + "…"
+    return label, FOLLOW_PREFIX + stored
+
+
+def follow_question(custom_id: str) -> str | None:
+    if not custom_id.startswith(FOLLOW_PREFIX):
+        return None
+    question = custom_id[len(FOLLOW_PREFIX):].strip()
+    return question or None
+
+
+def lead(question: str, chunks: list[str], limit: int = DISCORD_LIMIT) -> list[str]:
+    """Puts the clicked question above the answer so the thread still reads in order."""
+    head = f"**{' '.join(question.split())[: BUTTON_ID - len(FOLLOW_PREFIX)]}**"
+    if not chunks:
+        return [head[:limit]]
+    if len(head) + 2 + len(chunks[0]) <= limit:
+        return [f"{head}\n\n{chunks[0]}", *chunks[1:]]
+    return [head[:limit], *chunks]
 
 
 def pack_messages(parts: list[str], limit: int = DISCORD_LIMIT) -> list[str]:
