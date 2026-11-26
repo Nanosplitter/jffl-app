@@ -184,9 +184,13 @@ function fireFields(fields: Record<string, unknown>) {
   return out;
 }
 
+function liveLog(message: string) {
+  console.error(`live: ${message}`);
+}
+
 async function readDoc(projectId: string, apiKey: string, collection: string, id: string) {
   const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/%28default%29/documents/${collection}/${id}`;
-  const response = await fetch(url, { headers: { 'X-Goog-Api-Key': apiKey }, signal: AbortSignal.timeout(8000) });
+  const response = await fetch(url, { headers: { 'X-Goog-Api-Key': apiKey }, signal: AbortSignal.timeout(20000) });
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`Firestore returned ${response.status}`);
   const body = await response.json() as { fields?: Record<string, unknown> };
@@ -203,7 +207,10 @@ function validRoster(value: Record<string, unknown>, slug: LeagueSlug) {
 
 async function loadLive() {
   const config = firebaseConfig();
-  if (!config) return null;
+  if (!config) {
+    liveLog('firebase config missing');
+    return null;
+  }
   try {
     const summaries = {} as Partial<Record<LeagueSlug, LeagueSummary>>;
     const rosters = {} as Partial<Record<LeagueSlug, LeagueRosterSnapshot>>;
@@ -211,15 +218,27 @@ async function loadLive() {
       try {
         const summary = await readDoc(config.projectId, config.apiKey, 'publicLeagues', slug);
         if (summary && validSummary(summary, slug)) summaries[slug] = summary as unknown as LeagueSummary;
+        else liveLog(`${slug} summary ${summary ? 'invalid' : 'missing'}`);
+      } catch (error) {
+        liveLog(`${slug} summary ${error instanceof Error ? error.message : 'failed'}`);
+      }
+      try {
         const roster = await readDoc(config.projectId, config.apiKey, 'publicRosters', slug);
         if (roster && validRoster(roster, slug)) rosters[slug] = roster as unknown as LeagueRosterSnapshot;
-      } catch {
-        // This league stays out of the answer. The others still load.
+        else liveLog(`${slug} roster ${roster ? 'invalid' : 'missing'}`);
+      } catch (error) {
+        liveLog(`${slug} roster ${error instanceof Error ? error.message : 'failed'}`);
       }
     }
-    if (!LEAGUES.some(meta => summaries[meta.slug])) return null;
-    return buildLiveSeason(summaries, rosters);
-  } catch {
+    if (!LEAGUES.some(meta => summaries[meta.slug])) {
+      liveLog('no league summary');
+      return null;
+    }
+    const live = buildLiveSeason(summaries, rosters);
+    liveLog(live ? `week ${live.week}` : 'empty');
+    return live;
+  } catch (error) {
+    liveLog(error instanceof Error ? error.message : 'failed');
     return null;
   }
 }

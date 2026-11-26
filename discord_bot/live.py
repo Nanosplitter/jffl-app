@@ -14,6 +14,8 @@ import re
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 
 import discord
@@ -57,6 +59,9 @@ def ask(question: str, history: dict) -> dict:
             print(redact(completed.stderr), file=sys.stderr)
             return {"error": "failed"}
         if isinstance(payload, dict) and payload.get("answer"):
+            for line in completed.stderr.splitlines():
+                if line.startswith("live:"):
+                    print(redact(line), flush=True)
             return payload
     error = "failed"
     for line in completed.stderr.splitlines():
@@ -292,9 +297,28 @@ async def open_thread(message: discord.Message, name: str):
     return None
 
 
+def report_live_season():
+    """Log whether the host can read a public league snapshot. Never prints a key."""
+    project = os.environ.get("VITE_FIREBASE_PROJECT_ID", "").strip().strip('"').strip("'")
+    key = os.environ.get("VITE_FIREBASE_API_KEY", "").strip().strip('"').strip("'")
+    if not project or not key:
+        print("Live season: firebase config missing", flush=True)
+        return
+    url = "https://firestore.googleapis.com/v1/projects/{0}/databases/%28default%29/documents/publicLeagues/premier".format(project)
+    request = urllib.request.Request(url, headers={"X-Goog-Api-Key": key})
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            print("Live season: premier HTTP {0}".format(response.status), flush=True)
+    except urllib.error.HTTPError as error:
+        print("Live season: premier HTTP {0}".format(error.code), flush=True)
+    except Exception as error:
+        print("Live season: premier unreachable ({0})".format(type(error).__name__), flush=True)
+
+
 def main():
     for path in ENV_FILES:
         load_env_file(path)
+    report_live_season()
     token = load_token()
     Jai().run(token)
 
