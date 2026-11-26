@@ -83,6 +83,17 @@ export function discordPrompt(base: string) {
   return `${base}\n\n${DISCORD_STYLE}`;
 }
 
+/**
+ * A card fact says "SeanT standing 6 0", which reads as two scores. The rank or seed
+ * belongs in front of the name, and the number after the name stays the score.
+ */
+export function discordCard(facts: string) {
+  const marked = facts
+    .replace(/([\w'.-]+) standing (\d{1,2})\b/g, (_, name: string, rank: string) => `{#${rank}}${name}`)
+    .replace(/\bseed (\d{1,2}) ([\w'.-]+)/g, (_, seed: string, name: string) => `{#${seed}}${name}`);
+  return discordAnswer(marked);
+}
+
 export async function presentTurn(options: {
   result: AgentResult;
   session: Session;
@@ -103,7 +114,7 @@ export async function presentTurn(options: {
     const described = describeCard(summaries, card.spec);
     if (!described) return [];
     const path = described.url.startsWith('/') ? described.url : `/${described.url}`;
-    return [{ facts: described.facts, url: `${origin}${path}` }];
+    return [{ facts: discordCard(described.facts), url: `${origin}${path}` }];
   });
   const charts: DiscordChart[] = [];
   const color = createColorMap(() => DARK_THEME.palette);

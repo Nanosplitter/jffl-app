@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { discordAnswer, discordPrompt, presentTurn } from '../scripts/ask-discord.ts';
+import { discordAnswer, discordCard, discordPrompt, presentTurn } from '../scripts/ask-discord.ts';
 import { runAgent, type ModelContent, type ModelFunctionCall, type ModelLike, type ModelResponse } from '../src/history/askAgent.ts';
 import { buildLiveSeason } from '../src/history/liveSeason.ts';
 import { createSession } from '../src/history/askRuntime.ts';
@@ -44,6 +44,18 @@ test('discord keeps markdown, drops color tags, and raises a seed', () => {
   assert.match(prompt, /\*\*bold\*\*/);
   assert.match(prompt, /-# at the very start/);
   assert.match(prompt, /Follow-ups: first question/);
+});
+
+test('a card line puts the standing or seed in front of the name and leaves the score after it', () => {
+  assert.equal(
+    discordCard('Championship week 12: SeanT standing 6 0, Patrick standing 3 29 (in progress, projected 84.91 to 101.22) Patrick leads 3–2 in all competitions.'),
+    'Championship week 12: ⁶SeanT 0, ³Patrick 29 (in progress, projected 84.91 to 101.22) Patrick leads 3–2 in all competitions.',
+  );
+  assert.equal(
+    discordCard('JFFL Cup Semifinals (weeks 12-13): seed 30 RonniColin 3, seed 2 Jason 0 (in progress)'),
+    'JFFL Cup Semifinals (weeks 12-13): ³⁰RonniColin 3, ²Jason 0 (in progress)',
+  );
+  assert.equal(discordCard('League One week 12: J-Seitz standing 7 no score yet'), 'League One week 12: ⁷J-Seitz no score yet');
 });
 
 test('a discord turn is plain text, a card line, a chart image, and the history to continue', async () => {
