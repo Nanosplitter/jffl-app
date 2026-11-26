@@ -4,7 +4,7 @@ from pathlib import Path
 
 from discord_bot.talk import (
     COOLDOWN, DAILY_SERVER_LIMIT, DAILY_USER_LIMIT, MAX_TURNS, THREAD_FULL, TOO_LONG,
-    Limits, ThreadStore, follow_button, follow_question, lead, mentions_bot, pack_messages, question_text, reply_parts, route, thread_name,
+    Limits, ThreadStore, attach_links, card_urls, follow_button, follow_question, lead, mentions_bot, pack_messages, question_text, reply_parts, route, thread_name,
 )
 
 
@@ -31,12 +31,20 @@ class TalkTests(unittest.TestCase):
             "cards": [{"facts": "Premier League after week 2: 1. Jason 2-0", "url": "https://example.test/league/premier"}],
             "followUps": ["Who is second?"],
         })
-        messages = pack_messages(parts)
+        messages = attach_links(pack_messages(parts), card_urls({
+            "cards": [{"facts": "Premier League after week 2: 1. Jason 2-0", "url": "https://example.test/league/premier"}],
+        }))
         self.assertTrue(all(len(message) <= 2000 for message in messages))
         self.assertIn("Jeff has the most.", messages[0])
         self.assertIn("https://example.test/league/premier", messages[0])
+        self.assertNotIn("Jason 2-0", messages[0])
         self.assertNotIn("Follow-ups", "\n".join(messages))
         self.assertNotIn("Who is second?", "\n".join(messages))
+        long = attach_links(["A" * 1980], ["https://example.test/a", "https://example.test/b"])
+        self.assertTrue(all(len(message) <= 2000 for message in long))
+        self.assertIn("https://example.test/a", long[0])
+        self.assertIn("https://example.test/b", long[0])
+        self.assertTrue(long[1].startswith("A"))
         huge = pack_messages([f"Chart: https://example.test/{'a' * 3000}"])
         self.assertEqual(huge, ["The chart is too large to link here. The answer above still stands."])
 

@@ -449,7 +449,8 @@ python3 -m discord_bot.live
 
 A message that @mentions JAI is answered with the same archive agent as the site.
 The Discord turn adds Discord's own markdown, so an answer can use bold, italic,
-underline, lists, headings, and subtext. The reply stays in the channel. A chart
+underline, lists, headings, and subtext. The reply stays in the channel, and a matchup or standings card is the link on
+that same message, so it stays with the thread. A chart
 is attached as an image. A seed or place number in front of a name is sent as a
 superscript digit. A thread under the
 reply holds suggested follow-ups as buttons, and a typed reply in that thread

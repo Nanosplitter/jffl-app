@@ -21,7 +21,7 @@ import discord
 from discord_bot.sync import load_token
 from discord_bot.talk import (
     BUSY, EMPTY_CHANNEL, EMPTY_THREAD, FAILED, SETUP,
-    Limits, ThreadStore, follow_button, lead, load_env_file, mentions_bot, pack_messages, question_text, redact, reply_parts, route, thread_name,
+    Limits, ThreadStore, attach_links, card_urls, follow_button, lead, load_env_file, mentions_bot, pack_messages, question_text, redact, reply_parts, route, thread_name,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -191,17 +191,23 @@ class Jai(discord.Client):
         if payload.get("error"):
             await message.reply(failure_text(str(payload["error"])), mention_author=False)
             return
-        sent = await self._deliver(message.channel, payload, reply_to=message, attach_buttons=kind == "follow")
+        sent, rest = await self._deliver(message.channel, payload, reply_to=message, attach_buttons=kind == "follow")
         if sent is None:
             return
         record = remembered(payload, history, kind)
         if kind == "follow":
+            for extra in rest:
+                await message.channel.send(extra)
             self.store.save(thread_id, record)
             return
         thread = await open_thread(sent, thread_name(question))
         if thread is None:
+            for extra in rest:
+                await message.channel.send(extra)
             await message.channel.send("I could not open a follow-up thread. Ask the next question with @JAI.")
             return
+        for extra in rest:
+            await thread.send(extra)
         self.store.save(str(thread.id), record)
         view = follow_view(payload.get("followUps"))
         if view is None:
@@ -235,7 +241,9 @@ class Jai(discord.Client):
             if payload.get("error"):
                 await interaction.followup.send(failure_text(str(payload["error"])))
                 return
-            await self._deliver(channel, payload, interaction=interaction, question=question, attach_buttons=True)
+            _sent, rest = await self._deliver(channel, payload, interaction=interaction, question=question, attach_buttons=True)
+            for extra in rest:
+                await channel.send(extra)
             self.store.save(thread_id, remembered(payload, history, "follow"))
 
     async def _deliver(
@@ -251,12 +259,13 @@ class Jai(discord.Client):
         chunks = pack_messages(reply_parts(payload))
         if question:
             chunks = lead(question, chunks)
+        chunks = attach_links(chunks, card_urls(payload))
         if not chunks:
             if interaction is not None:
                 await interaction.followup.send(FAILED)
             elif reply_to is not None:
                 await reply_to.reply(FAILED, mention_author=False)
-            return None
+            return None, []
         extras: dict = {}
         files = chart_files(payload)
         view = follow_view(payload.get("followUps")) if attach_buttons else None
@@ -270,9 +279,7 @@ class Jai(discord.Client):
             sent = await reply_to.reply(chunks[0], mention_author=False, **extras)
         else:
             sent = await channel.send(chunks[0], **extras)
-        for extra in chunks[1:]:
-            await channel.send(extra)
-        return sent
+        return sent, chunks[1:]
 
 
 async def open_thread(message: discord.Message, name: str):

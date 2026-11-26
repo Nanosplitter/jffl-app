@@ -52,23 +52,46 @@ def thread_name(question: str) -> str:
 
 
 def reply_parts(payload: dict) -> list[str]:
-    parts = []
     answer = str(payload.get("answer") or "").strip()
-    if answer:
-        parts.append(answer)
-    cards = []
+    return [answer] if answer else []
+
+
+def card_urls(payload: dict) -> list[str]:
+    """The link is the card. Discord turns it into a preview, so the fact sentence stays off the message."""
+    urls: list[str] = []
+    seen: set[str] = set()
     for card in payload.get("cards") or []:
         if not isinstance(card, dict):
             continue
-        facts = str(card.get("facts") or "").strip()
         url = str(card.get("url") or "").strip()
-        if facts and url:
-            cards.append(f"{facts}\n{url}")
-        elif facts or url:
-            cards.append(facts or url)
-    if cards:
-        parts.append("\n\n".join(cards))
-    return parts
+        if not url.startswith(("http://", "https://")) or url in seen:
+            continue
+        seen.add(url)
+        urls.append(url)
+    return urls
+
+
+def attach_links(chunks: list[str], links: list[str], limit: int = DISCORD_LIMIT) -> list[str]:
+    """Keeps each link on the first message, which is the one a new thread is opened on."""
+    block = "\n".join(links).strip()
+    if not block:
+        return chunks
+    if len(block) > limit:
+        return pack_messages([*chunks, block], limit)
+    if not chunks:
+        return [block]
+    first, rest = chunks[0], list(chunks[1:])
+    if len(first) + 2 + len(block) <= limit:
+        return [f"{first}\n\n{block}", *rest]
+    room = limit - 2 - len(block)
+    head = first[:room].rstrip()
+    split = head.rfind("\n")
+    if split > room // 2:
+        head = head[:split].rstrip()
+    tail = first[len(head):].strip()
+    if tail:
+        rest.insert(0, tail)
+    return [f"{head}\n\n{block}", *rest]
 
 
 def follow_button(question: str) -> tuple[str, str] | None:
