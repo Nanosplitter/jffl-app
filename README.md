@@ -419,6 +419,24 @@ npm run build
 firebase deploy --only hosting,functions --project <your-firebase-project>
 ```
 
+## Discord bot
+
+`discord_bot/` is the Python bot for the JFFL Discord server. It stays in the server.
+`functions/.env.local` holds `DISCORD_BOT_TOKEN`. That file is gitignored, and Firebase
+does not deploy `.env.local`. Do not put the token in the root `.env.local`, in chat,
+or in a `VITE_` variable.
+
+The bot needs Manage Roles and Manage Server. Sync the thirty team roles and the
+pre-join question with:
+
+```powershell
+python3 -m discord_bot
+```
+
+Each role is `Manager (Team)`, mentionable, and not hoisted, so league colors still
+show. The question is “What team are you on?”. One answer assigns that role.
+Running it again updates the question in place. Live commands belong in this package.
+
 ## Costs and limitations
 
 The target is below $5/month, not a guaranteed total. The scheduler wakes every
