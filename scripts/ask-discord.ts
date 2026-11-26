@@ -11,7 +11,6 @@ import { INCOMPLETE_NOTICE, STEP_LIMIT_NOTICE, fitHistory, runAgent, splitFollow
 import { buildSystemPrompt, TOOL_DECLARATIONS, type LivePromptInfo } from '../src/history/askDeclarations.ts';
 import { describeCard } from '../src/history/askCards.ts';
 import { createSession, restoreSources, type Session } from '../src/history/askRuntime.ts';
-import { parseAnswer } from '../src/history/answerText.ts';
 import { resolveChart } from '../src/history/chartBuild.ts';
 import { DARK_THEME, createColorMap } from '../src/history/chartKit.ts';
 import { datasetOf } from '../src/history/askRuntime.ts';
@@ -39,18 +38,50 @@ export interface DiscordTurn {
 }
 
 const SUPERSCRIPT = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+const INK_TAG = /\{(\/?)(?:premier|championship|league-one|jffl|combined|red|purple|orange)\}/gi;
+const PLACE = /\{#(\d{1,2})\}/g;
+
+/**
+ * Discord markdown the model may use. Appended only for the bot, so the website prompt stays unchanged.
+ * The website style line that forbids headings is overridden here.
+ */
+export const DISCORD_STYLE = `Discord formatting
+This reply is posted in Discord. Ignore the website style line that forbids headings. Do not use color tags or braces around names. Keep a seed or standing as {#2}Jason, with no space: the braces are removed and the number is shown raised.
+
+Discord renders these marks. Use them when they make the answer easier to scan, and leave an ordinary sentence alone:
+- **bold** for the record, score, or name the question asked about. *italic* or _italic_ for a short aside. ***bold italic*** when both apply.
+- __underline__ for one label being compared. ~~strikethrough~~ for a figure that no longer stands. __**underline bold**__ and __*underline italic*__ when a combination is clearer than another sentence.
+- \`inline code\` for a short literal such as a week label. A fenced block, three backticks on their own lines, only for a few aligned rows. Never put the answer itself in a code block.
+- # , ## , or ### at the start of a line, then a space, only when the answer has two or more distinct parts.
+- -# at the very start of a line, then a space, for one muted note, such as a missing season or a two-week cup total.
+- > at the start of a line for a one-line quotation. Do not use >>> , because that quotes the rest of the message.
+- A line starting with "- " for a short list. Do not start a list line with "* ".
+- ||spoiler|| only around a side detail. Never hide the result the question asked for.
+- [label](url) only for a url a tool returned. Never invent a link.
+
+No emojis and no tables. The last line is still exactly "Follow-ups: first question | second question | third question", with no markdown on that line.`;
 
 /** Discord has no superscript style. These digits render raised, which is how a seed sits by a name. */
-const superscript = (value: string) => value.replace(/\d/g, digit => SUPERSCRIPT[Number(digit)]);
+const superscript = (value: string) => value.replace(/\d/g, digit => SUPERSCRIPT[Number(digit)] ?? digit);
 
-const runText = (part: { text: string; bold: boolean; mark?: boolean }) => {
-  const text = part.mark ? superscript(part.text) : part.text;
-  return part.bold && text ? `**${text}**` : text;
-};
+/** Leaves Discord markdown in place, drops league color tags, and raises a seed or standing. */
+export function discordAnswer(text: string) {
+  return text
+    .replace(/\r/g, '')
+    .replace(INK_TAG, '')
+    .replace(PLACE, (whole, digits: string) => {
+      const value = Number(digits);
+      if (value < 1 || value > 40) return whole;
+      return superscript(String(value));
+    })
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
 
-const plain = (text: string) => parseAnswer(text).map(block => block.type === 'p'
-  ? block.inline.map(runText).join('')
-  : block.items.map(item => `• ${item.map(runText).join('')}`).join('\n')).join('\n\n').trim();
+export function discordPrompt(base: string) {
+  return `${base}\n\n${DISCORD_STYLE}`;
+}
 
 export async function presentTurn(options: {
   result: AgentResult;
@@ -62,7 +93,7 @@ export async function presentTurn(options: {
 }): Promise<DiscordTurn> {
   const origin = (options.origin ?? ORIGIN).replace(/\/$/, '');
   const split = splitFollowUps(options.result.text);
-  let answer = plain(split.answer);
+  let answer = discordAnswer(split.answer);
   if (options.result.hitLimit) answer = answer ? `${answer}\n\n${STEP_LIMIT_NOTICE}` : STEP_LIMIT_NOTICE;
   if (!answer) answer = INCOMPLETE_NOTICE;
   const notice = options.liveMissing ? 'The 2026 season is not loaded right now.' : null;
@@ -289,7 +320,7 @@ async function main() {
   const info: LivePromptInfo | null = live && { season: live.season, week: live.week, asOf: live.asOf, players: live.players.length > 0 };
   let result: AgentResult;
   try {
-    result = await runAgent({ model: restModel(buildSystemPrompt(session.managers, info), key), session, contents, message: question });
+    result = await runAgent({ model: restModel(discordPrompt(buildSystemPrompt(session.managers, info)), key), session, contents, message: question });
   } catch (error) {
     fail('failed', error instanceof Error ? error.message : 'The answer failed.');
   }

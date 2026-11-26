@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { presentTurn } from '../scripts/ask-discord.ts';
+import { discordAnswer, discordPrompt, presentTurn } from '../scripts/ask-discord.ts';
 import { runAgent, type ModelContent, type ModelFunctionCall, type ModelLike, type ModelResponse } from '../src/history/askAgent.ts';
 import { buildLiveSeason } from '../src/history/liveSeason.ts';
 import { createSession } from '../src/history/askRuntime.ts';
@@ -35,6 +35,16 @@ function fakeModel(steps: Step[]): ModelLike {
     },
   };
 }
+
+test('discord keeps markdown, drops color tags, and raises a seed', () => {
+  const text = discordAnswer('{#1}{premier}**Jeff**{/premier} has **170**.\n*Two-week totals.*\n__Championship__\n-# 2002 is thin.\n> 170 points\n- Jason\n||a side note||\n`Week 5`\n{#0}Nope {#41}Nope');
+  assert.equal(text, '¹**Jeff** has **170**.\n*Two-week totals.*\n__Championship__\n-# 2002 is thin.\n> 170 points\n- Jason\n||a side note||\n`Week 5`\n{#0}Nope {#41}Nope');
+  const prompt = discordPrompt('Website rules.');
+  assert.match(prompt, /Website rules\./);
+  assert.match(prompt, /\*\*bold\*\*/);
+  assert.match(prompt, /-# at the very start/);
+  assert.match(prompt, /Follow-ups: first question/);
+});
 
 test('a discord turn is plain text, a card line, a chart image, and the history to continue', async () => {
   assert.ok(live);
