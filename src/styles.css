@@ -329,6 +329,46 @@ a.finals-note:hover { color: var(--text); }
 .player-table .stat-panel thead th { color: var(--muted); font-weight: 500; }
 .player-table .stat-panel td, .player-table .stat-panel th:not(:first-child) { text-align: right; }
 .empty-inline { padding: 16px 0 24px; color: var(--muted); font-size: .8rem; }
+.players-view { display: inline-flex; margin: 0 0 14px; border: 1px solid var(--line); border-radius: var(--panel-radius, 12px); overflow: hidden; }
+.players-view a { padding: 7px 14px; color: var(--muted); font-size: .78rem; font-weight: 650; text-decoration: none; }
+.players-view a + a { box-shadow: inset 1px 0 0 var(--line); }
+.players-view a[aria-current=page] { background: var(--accent); color: #fff; }
+.free-status { font-size: .74rem; }
+.sort-header { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
+.sort-header span { font-size: .6rem; opacity: .45; }
+.sort-header.is-sorted { color: var(--text); }
+.sort-header.is-sorted span { opacity: 1; color: var(--accent-ink); }
+.sort-header:hover span { opacity: .9; }
+.filters label.sort-narrow:not(.search-field) { display: none; }
+@media (max-width: 400px) { .filters label.sort-narrow:not(.search-field) { display: inline-flex; } }
+.free-status.waivers { color: var(--muted); }
+.upgrade-intro { margin: 4px 0 0; font-size: .74rem; max-width: 560px; }
+.swap-table { width: 100%; border-collapse: collapse; }
+.swap-table th { padding: 10px 12px; color: var(--muted); font-size: .7rem; font-weight: 600; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.swap-table th:nth-child(n+4) { text-align: right; }
+.swap-table td { padding: 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.swap-table tbody tr:last-child td { border-bottom: 0; }
+.swap-arrow { width: 24px; padding: 0 !important; color: var(--accent-ink); text-align: center; }
+.swap-table tr.swap-first td:not([rowspan]) { border-bottom-style: dashed; }
+.swap-compare { display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; font-size: .84rem; font-variant-numeric: tabular-nums; }
+.swap-compare small { margin-left: 4px; font-size: .72rem; font-weight: 650; }
+.swap-up { color: var(--accent-ink); }
+.swap-main .swap-compare { font-size: .95rem; }
+.swap-side .swap-compare { opacity: .7; font-size: .78rem; }
+.swap-table .swap-group th { padding: 14px 12px 6px; border-bottom: 0; color: var(--text); font-size: .74rem; text-align: left; }
+.swap-table tbody + tbody .swap-group th { border-top: 1px solid var(--line); }
+.swap-down { color: var(--danger); }
+.upgrade-list .source-note { margin: 10px 0 0; }
+@media (max-width: 720px) {
+  .swap-table thead { display: none; }
+  .swap-table, .swap-table tbody, .swap-table tr, .swap-table td { display: block; width: 100%; }
+  .swap-table tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .swap-table td { padding: 4px 0; border: 0; text-align: left; }
+  .swap-table td.swap-arrow { display: none; }
+  .swap-table tr.swap-group { padding: 12px 0 0; border-bottom: 0; }
+  .swap-table .swap-group th { display: block; padding: 0; }
+  .swap-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--muted); font-size: .64rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+}
 .filters { display: flex; gap: 20px; padding: 18px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); align-items: center; }
 .filters label:not(.search-field) { display: inline-flex; align-items: center; gap: 12px; color: var(--muted); font-size: .75rem; }
 .search-field { display: flex; align-items: center; gap: 10px; flex: 1; background: transparent; border: 1px solid var(--line); border-radius: 8px; padding: 0 14px; min-width: 180px; }
@@ -470,6 +510,7 @@ a.home-cup-line:hover { text-decoration: underline; text-underline-offset: 3px; 
 .nfl-portrait { object-fit: contain; }
 .player-identity small { display: flex; align-items: center; gap: 4px; margin-top: 2px; }
 .nfl-logo { width: 14px; height: 14px; flex: 0 0 14px; object-fit: contain; }
+.player-opponent { display: inline-flex; align-items: center; gap: 3px; }
 .matchup.compact .board-manager { font-size: .78rem; }
 
 @media(max-width:1100px) {

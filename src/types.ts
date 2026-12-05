@@ -48,15 +48,39 @@ export interface WeekLineupPlayer {
   locked?: LineupLock;
 }
 export interface WeekLineup { week: number; teamId: string; players: WeekLineupPlayer[] }
-export interface LeagueRosterSnapshot extends Freshness { players: RosteredPlayer[]; weeklyLineups?: WeekLineup[] }
+/** An unrostered player in one league. Numbers follow that league's scoring. */
+export interface FreeAgent {
+  id: string; name: string; position: string; proTeam: string; eligibleSlots: string[];
+  status: 'free' | 'waivers'; injuryStatus: string | null;
+  weekPoints: number | null; projectedPoints: number | null; seasonPoints: number | null; averagePoints: number | null;
+  percentOwned: number | null;
+}
+export interface LeagueRosterSnapshot extends Freshness { players: RosteredPlayer[]; weeklyLineups?: WeekLineup[]; freeAgents?: FreeAgent[]; freeAgentsAt?: string }
 export interface LiveGame {
   kickoff: string | null; state: 'pre' | 'in' | 'post'; detail: string; progress: number;
   opponent?: string | null; endedAt?: string;
 }
 export interface ScoreSeries { t: number[]; s: (number | null)[]; p: (number | null)[] }
+/** A play from the NFL play-by-play that moved a starter's points. `t` is in seconds. */
+export interface LiveEvent {
+  t: number; teamId: string; playerId: string; name: string; position: string; proTeam: string;
+  /** Change in the player's points on that play. */
+  points: number | null;
+  kind?: 'td' | 'fg' | 'safety' | 'turnover' | 'gain';
+  /** What this player did on the play: passer, receiver, rusher, kicker, defense and so on. */
+  role?: string | null;
+  yards?: number | null;
+  how?: string | null;
+  /** ESPN's one-line description of the play. */
+  text?: string;
+  game?: string;
+  play?: string;
+  parts: { label: string; count: number }[];
+}
 export interface LeagueLiveSnapshot {
   schemaVersion: 1; slug: LeagueSlug; season: number; week: number; updatedAt: string;
   gamesUpdatedAt: string | null;
   games: Record<string, LiveGame>;
   series: Record<string, ScoreSeries>;
+  events?: LiveEvent[];
 }

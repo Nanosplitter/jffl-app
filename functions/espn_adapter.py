@@ -1,5 +1,6 @@
 """The only ESPN boundary. No cookies, identity fields, or provider writes."""
 import json
+import logging
 import math
 import time
 from datetime import datetime, timezone
@@ -7,6 +8,7 @@ from urllib.parse import urlsplit
 
 import requests
 from espn_api.football import League
+from espn_api.football.player import Player
 from espn_api.football.constant import PLAYER_STATS_MAP, POSITION_MAP, PRO_TEAM_MAP
 from espn_api.requests.espn_requests import EspnFantasyRequests
 
@@ -266,6 +268,56 @@ def normalize_player(player, team_id, week, raw, box_player=None):
     return player_row
 
 
+FREE_AGENT_LIMIT = 200
+
+
+def normalize_free_agent(entry, week):
+    """One unrostered player for this league. Missing numbers stay null."""
+    raw = entry.get("player") if isinstance(entry, dict) else None
+    if not isinstance(raw, dict) or raw.get("id") is None or not raw.get("fullName"):
+        return None
+    try:
+        player = Player(entry, SEASON)
+    except (KeyError, TypeError, ValueError):
+        return None
+    actual = source_stat(raw, week, 0)
+    projected = source_stat(raw, week, 1)
+    season = source_stat(raw, 0, 0)
+    owned = number((raw.get("ownership") or {}).get("percentOwned"))
+    return {
+        "id": str(raw["id"]), "name": raw["fullName"], "position": player.position,
+        "proTeam": player.proTeam, "eligibleSlots": list(player.eligibleSlots),
+        "status": "waivers" if entry.get("status") == "WAIVERS" else "free",
+        "injuryStatus": raw.get("injuryStatus"),
+        "weekPoints": number(actual.get("appliedTotal")),
+        "projectedPoints": number(projected.get("appliedTotal")),
+        "seasonPoints": number(season.get("appliedTotal")),
+        "averagePoints": number(season.get("appliedAverage")),
+        "percentOwned": round(owned, 1) if owned is not None else None,
+    }
+
+
+def fetch_free_agents(boundary, week):
+    """The best unrostered players by season points. One league read with no cookies."""
+    filters = {"players": {
+        "filterStatus": {"value": ["FREEAGENT", "WAIVERS"]},
+        "limit": FREE_AGENT_LIMIT,
+        "sortAppliedStatTotal": {"sortAsc": False, "sortPriority": 1, "value": f"00{SEASON}"},
+    }}
+    data = boundary.league_get(params={"view": "kona_player_info", "scoringPeriodId": week},
+                               headers={"x-fantasy-filter": json.dumps(filters)})
+    entries = data.get("players") if isinstance(data, dict) else None
+    if not isinstance(entries, list):
+        raise ValueError("Unexpected ESPN free agent response")
+    rows, seen = [], set()
+    for entry in entries:
+        row = normalize_free_agent(entry, week)
+        if row and row["id"] not in seen:
+            seen.add(row["id"])
+            rows.append(row)
+    return rows
+
+
 def validate_snapshot(summary, roster):
     if not summary["teams"] or len({t["id"] for t in summary["teams"]}) != len(summary["teams"]):
         raise ValueError("Missing or duplicate teams")
@@ -506,6 +558,8 @@ def parse_nfl_scoreboard(payload):
         if not isinstance(competitors, list):
             continue
         sides = []
+        team_ids = {}
+        home_id = away_id = None
         for competitor in competitors:
             if not isinstance(competitor, dict):
                 continue
@@ -513,6 +567,12 @@ def parse_nfl_scoreboard(payload):
             abbr = team_abbr(team.get("abbreviation"))
             if abbr:
                 sides.append(abbr)
+                if team.get("id") is not None:
+                    team_ids[str(team["id"])] = abbr
+                    if competitor.get("homeAway") == "home":
+                        home_id = str(team["id"])
+                    elif competitor.get("homeAway") == "away":
+                        away_id = str(team["id"])
         if len(sides) != 2 or sides[0] == sides[1]:
             continue
         kickoff = _kickoff(competition.get("date")) or _kickoff(event.get("date"))
@@ -526,6 +586,9 @@ def parse_nfl_scoreboard(payload):
                 "progress": progress,
                 "opponent": sides[1 - index],
             }
+            # Used to read play-by-play. Not published.
+            if event.get("id") is not None and len(team_ids) == 2:
+                games[abbr].update(eventId=str(event["id"]), teamIds=dict(team_ids), homeId=home_id, awayId=away_id)
     return games
 
 
@@ -613,6 +676,14 @@ def fetch_league(slug):
         summary = {**common, "teams": sorted(teams, key=lambda t: t["rank"]), "matchups": matchups, "scoring": scoring,
                    'weeklyMatchups': weekly_matchups(boundary, week), 'completedWeeks': completed}
         roster = {**common, "players": players, "weeklyLineups": lineups}
+        try:
+            rostered = {player["id"] for player in players}
+            available = [row for row in fetch_free_agents(boundary, week) if row["id"] not in rostered]
+            roster["freeAgents"] = available
+            roster["freeAgentsAt"] = stamp
+        except Exception as error:
+            # The league snapshot still publishes; the last good list is kept by the sync.
+            logging.error("JFFL free agents unavailable for %s (%s)", slug, type(error).__name__)
         validate_snapshot(summary, roster)
         summary["_matchupPeriods"] = matchup_period_map(boundary)
         return summary, roster

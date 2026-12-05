@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { RosteredPlayer } from './types';
 import { injuryLabel, injuryName } from './injury.ts';
@@ -16,7 +17,18 @@ export function playerHeadshotUrl(player: Pick<RosteredPlayer, 'id' | 'position'
   return `https://a.espncdn.com/i/headshots/nfl/players/full/${player.id}.png`;
 }
 
-export function PlayerIdentity({ player, injury, detail }: { player: Pick<RosteredPlayer, 'id' | 'name' | 'proTeam' | 'position'>; injury?: string | null; detail?: string }) {
+/** "vs" and the NFL opponent, with that club's logo in front of its abbreviation. */
+export function OpponentLabel({ team }: { team: string }) {
+  return <span className="player-opponent">vs <TeamMark team={team} /></span>;
+}
+
+/** NFL logo and abbreviation. */
+export function TeamMark({ team }: { team: string }) {
+  const logo = nflLogoUrl(team);
+  return <>{logo && <img className="nfl-logo" src={logo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={hideImage} />}{team}</>;
+}
+
+export function PlayerIdentity({ player, injury, detail }: { player: Pick<RosteredPlayer, 'id' | 'name' | 'proTeam' | 'position'>; injury?: string | null; detail?: ReactNode }) {
   const headshot = playerHeadshotUrl(player);
   const logo = nflLogoUrl(player.proTeam);
   const portrait = headshot ?? logo;
@@ -31,7 +43,7 @@ export function PlayerIdentity({ player, injury, detail }: { player: Pick<Roster
   </span>;
 }
 
-export function PlayerLink({ player, injury, detail }: { player: Pick<RosteredPlayer, 'id' | 'name' | 'proTeam' | 'position'>; injury?: string | null; detail?: string }) {
+export function PlayerLink({ player, injury, detail }: { player: Pick<RosteredPlayer, 'id' | 'name' | 'proTeam' | 'position'>; injury?: string | null; detail?: ReactNode }) {
   return <Link className="player-link" to={`/players/${encodeURIComponent(player.id)}`}>
     <PlayerIdentity player={player} injury={injury} detail={detail} />
   </Link>;

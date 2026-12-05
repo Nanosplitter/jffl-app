@@ -3,6 +3,7 @@ import copy
 import json
 from datetime import timezone
 
+
 CAP = 240
 LIMIT = 700_000
 
@@ -101,8 +102,8 @@ def _same_games(left, right):
     return json.dumps(left, sort_keys=True, allow_nan=False) == json.dumps(right, sort_keys=True, allow_nan=False)
 
 
-def fold_live(previous, summary, games, now, cap=CAP):
-    """Append changed scores. Reset on a new week. Return None when nothing changed.
+def fold_live(previous, summary, games, now, cap=CAP, plays=None):
+    """Append changed scores and new big plays. Reset on a new week. Return None when nothing changed.
 
     `games` is None when the scoreboard read failed, which keeps the last good slate.
     """
@@ -127,6 +128,11 @@ def fold_live(previous, summary, games, now, cap=CAP):
         stored_games = _merge_games(prior_games, games, stamp)
         games_at = stamp
     changed = kept is None or not _same_games(prior_games, stored_games)
+    prior_events = previous.get("events") if kept and isinstance(previous.get("events"), list) else []
+    prior_final = previous.get("playsFinal") if kept and isinstance(previous.get("playsFinal"), list) else []
+    stored_events, stored_final = (plays if plays is not None else (prior_events, prior_final))
+    if stored_events != prior_events or stored_final != prior_final:
+        changed = True
     for team_id, score, projected in _team_samples(summary):
         row = series.get(team_id)
         if not isinstance(row, dict) or not all(isinstance(row.get(key), list) for key in ("t", "s", "p")):
@@ -156,5 +162,9 @@ def fold_live(previous, summary, games, now, cap=CAP):
         "games": stored_games,
         "series": series,
     }
+    if stored_events:
+        doc["events"] = stored_events
+    if stored_final:
+        doc["playsFinal"] = stored_final
     _fit(doc, cap)
     return doc
