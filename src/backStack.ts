@@ -59,7 +59,7 @@ export function fallbackBackLabel(pathname: string) {
   const weekly = pathname.match(/^\/weekly(?:\/(\d+))?$/);
   if (weekly) return weekly[1] ? `Week ${weekly[1]}` : 'Weekly roundup';
   if (pathname === '/summary' || pathname.startsWith('/summary/')) return 'Standings';
-  if (pathname === '/players' || (pathname.startsWith('/players/') && LEAGUE_NAMES[pathname.split('/')[2] ?? ''])) return 'Players';
+  if (pathname === '/players' || pathname === '/players/available' || (pathname.startsWith('/players/') && LEAGUE_NAMES[pathname.split('/')[2] ?? ''])) return 'Players';
   if (pathname.startsWith('/players/')) return 'Player';
   if (pathname === '/cups') return 'Cups';
   if (pathname.startsWith('/history/cup')) return 'JFFL Cup history';

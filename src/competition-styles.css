@@ -869,7 +869,8 @@ a:hover .league-ink.jffl,
 .matchday-main .matchday-insight { padding: 8px 10px; gap: 2px; }
 .matchday-main .matchday-insight strong,
 .matchday-main .matchday-bench strong { font-size: 1.05rem; }
-.matchday-side { display: grid; gap: 12px; min-width: 0; align-content: start; }
+/* Room past the bench so the pinned column stays whole while the bench's last row scrolls into view. */
+.matchday-side { display: grid; gap: 12px; min-width: 0; align-content: start; padding-bottom: 120px; }
 .matchday-side-bench { padding: 10px 12px; }
 .matchday-insight { display: grid; align-content: start; gap: 4px; flex: 1 1 220px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--panel-radius, 12px); }
 .matchday-insight .eyebrow { margin: 0; }
@@ -915,18 +916,21 @@ a:hover .league-ink.jffl,
 .matchday-window { margin: 8px 0 4px; font-size: .68rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .matchday-players { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .matchday-player { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; align-items: start; padding: 10px; background: var(--surface-muted); border: 1px solid var(--line); border-radius: var(--panel-radius, 0); }
-.matchday-chip { grid-column: 1; color: var(--muted); font-size: .68rem; }
+.matchday-chip { grid-column: 1 / -1; display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: .68rem; white-space: nowrap; overflow: hidden; }
+.matchday-chip .player-opponent { color: var(--text); font-weight: 600; }
+.matchday-chip-dot { opacity: .6; }
 .matchday-player .matchday-range { grid-column: 1 / -1; }
-.matchday-range.compact { font-size: .68rem; }
+.matchday-range.compact { gap: 6px; font-size: .64rem; }
+.matchday-range.compact .track { height: 3px; border-radius: 2px; }
 .matchday-range.quiet { opacity: .55; }
 .matchday-range.quiet .track { background: var(--line); }
 .matchday-player-score { grid-column: 2; grid-row: 1; align-self: start; display: grid; justify-items: end; align-content: start; max-width: 4.6rem; text-align: right; font-variant-numeric: tabular-nums; }
 .matchday-player > .player-link { grid-column: 1; grid-row: 1; min-width: 0; align-self: start; }
 .matchday-player .player-identity { width: 100%; align-items: flex-start; }
 .matchday-player .player-identity-copy { min-width: 0; }
-.matchday-player .player-name { display: block; min-width: 0; overflow-wrap: anywhere; }
-.matchday-player .player-name .injury { margin-left: 8px; }
-.matchday-player .player-meta { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+.matchday-player .player-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; min-width: 0; overflow: hidden; overflow-wrap: break-word; }
+.matchday-player .player-name .injury { margin-left: 5px; }
+.matchday-player .player-meta { min-width: 0; max-width: 100%; flex-wrap: nowrap; white-space: nowrap; }
 @container (max-width: 250px) {
   .matchday-player .player-identity { gap: 6px; }
   .matchday-player .player-headshot, .matchday-player .nfl-portrait { width: 28px; height: 28px; flex-basis: 28px; }
@@ -945,6 +949,7 @@ a:hover .league-ink.jffl,
 .matchday-hidden { display: none; }
 @media (max-width: 960px) {
   .matchday-layout { grid-template-columns: 1fr; }
+  .matchday-side { padding-bottom: 0; }
   .matchday-main { position: static; height: auto; max-height: none; overflow: visible; display: grid; }
   .matchday-charts { display: grid; grid-template-rows: none; }
   .matchday-chart .score-chart { display: block; }
@@ -967,3 +972,69 @@ a:hover .league-ink.jffl,
   .matchday-column-name { display: flex; align-items: center; gap: 6px; }
   .matchday-player { padding: 10px; }
 }
+
+/* Score change badge */
+.matchday-player { position: relative; }
+.matchday-delta { position: absolute; top: -9px; right: 8px; z-index: 1; padding: 0 6px; box-shadow: 0 0 0 2px var(--surface); border-radius: 999px; font-size: .66rem; font-weight: 700; line-height: 1.5; animation: matchday-delta 6s ease-out forwards; }
+.matchday-delta.up { color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
+.matchday-delta.down { color: var(--danger); background: color-mix(in srgb, var(--danger) 20%, var(--surface)); }
+@keyframes matchday-delta { 0% { opacity: 0; transform: translateY(4px); } 8% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .matchday-delta { animation: none; } }
+
+/* Finished players: one compact card */
+.matchday-player.is-done { padding: 6px 10px; gap: 2px 8px; }
+.matchday-player.is-done .player-headshot, .matchday-player.is-done .nfl-portrait { width: 24px; height: 24px; flex-basis: 24px; }
+.matchday-player.is-done .player-meta { display: none; }
+.matchday-player.is-done .matchday-player-score strong, .matchday-player.is-done .matchday-player-score .score-figure { font-size: .92rem; }
+.matchday-chip .up { color: var(--accent-ink); }
+.matchday-chip .down { color: var(--danger); }
+
+/* Big plays: a match timeline, time down the middle, each side's plays on its own half */
+.matchday-plays { flex: 0 0 auto; }
+.matchday-plays ol { list-style: none; margin: 6px 0 0; padding: 0; }
+.matchday-plays li { display: grid; grid-template-columns: minmax(0, 1fr) 46px minmax(0, 1fr); align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+.matchday-plays li:first-child { border-top: 0; }
+.play-half { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.play-left { justify-content: flex-end; padding-right: 4px; text-align: right; }
+.play-right { justify-content: flex-start; padding-left: 4px; }
+.play-who { display: grid; min-width: 0; line-height: 1.25; }
+.play-who a { overflow: hidden; color: var(--text); font-size: .8rem; font-weight: 600; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.play-who a:hover { text-decoration: underline; }
+.play-label { overflow: hidden; color: var(--muted); font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
+.play-pts { flex: 0 0 auto; color: var(--side); font-size: .9rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.play-left .play-pts { text-align: right; }
+.play-pts.down { color: var(--danger); }
+.play-when { display: grid; color: var(--muted); font-size: .66rem; font-variant-numeric: tabular-nums; line-height: 1.2; text-align: center; white-space: nowrap; }
+.play-when span { font-size: .6rem; letter-spacing: .04em; text-transform: uppercase; }
+.matchday-more { margin-top: 4px; padding: 2px 0; background: none; border: 0; color: var(--accent-ink); font: inherit; font-size: .75rem; cursor: pointer; }
+
+/* Who swings it */
+.swing-odds { display: flex; justify-content: space-between; gap: 8px; }
+.swing-odds b { color: var(--text); }
+
+/* Games to watch together */
+.matchday-shared { flex-basis: 100%; }
+.matchday-shared ul { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 6px; }
+.matchday-shared li { display: grid; gap: 1px; font-size: .75rem; color: var(--muted); }
+.shared-head { display: flex; align-items: center; gap: 5px; color: var(--text); font-weight: 650; }
+.shared-head small { margin-left: auto; color: var(--muted); font-weight: 400; }
+.shared-vs { color: var(--muted); font-weight: 400; }
+.shared-side b { font-weight: 650; }
+.shared-side.side-left b { color: #4aa8dd; }
+.shared-side.side-right b { color: #f0a155; }
+
+/* Bench check */
+.matchday-side > .matchday-plays, .matchday-side > .matchday-shared { margin-bottom: 12px; }
+.matchday-shared ol { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 8px; }
+.matchday-shared li + li { padding-top: 8px; border-top: 1px solid var(--line); }
+.shared-odds { display: grid; gap: 3px; margin-top: 3px; }
+.shared-odds b { color: var(--text); }
+.shared-intro { margin-top: 2px !important; }
+.shared-bar { position: relative; height: 10px; margin-top: 6px; border-radius: 3px; background-color: color-mix(in srgb, var(--line) 55%, transparent); }
+.shared-now { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); z-index: 1; }
+.shared-scale { display: flex; justify-content: space-between; font-size: .6rem; opacity: .7; }
+.shared-ends { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+.shared-intro b { color: var(--text); }
+.shared-now-label { color: var(--text); }
+.shared-key { margin-top: 6px !important; padding-top: 6px; border-top: 1px solid var(--line); font-size: .68rem !important; }
+.shared-caption { margin-top: 4px; color: var(--muted); font-size: .68rem; }

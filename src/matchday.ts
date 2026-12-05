@@ -50,6 +50,8 @@ export interface BoardRow {
   spread: number;
   detail: string;
   window: string;
+  /** NFL team this player faces this week. Absent on a bye or when the slate is unknown. */
+  opponent: string | null;
 }
 
 export interface PlayerBoard {
@@ -173,8 +175,7 @@ export function matchdayMatches(data: SummaryMap, slug: LeagueSlug, teamId: stri
 function rowDetail(status: BoardStatus, game: LiveGame | undefined, kickoff: string | null | undefined) {
   if (status === 'bye') return 'Bye';
   if (status === 'yet') return kickoffLabel(kickoff) ?? 'Yet to play';
-  const clock = game?.detail || (status === 'done' ? 'Final' : 'Playing');
-  return game?.opponent ? `${clock} · vs ${game.opponent}` : clock;
+  return game?.detail || (status === 'done' ? 'Final' : 'Playing');
 }
 
 function classify(player: RosteredPlayer, game: LiveGame | undefined, progress: number, week: number): BoardStatus {
@@ -197,7 +198,8 @@ export function playerBoard(starters: readonly RosteredPlayer[], games: Record<s
     const window = status === 'bye' ? 'Bye' : kickoffWindow(player.kickoff ?? game?.kickoff) ?? 'Time TBD';
     const starter = toOddsStarter(player, week);
     const spread = playerSpread(starter.position, starter.previousPoints);
-    return { player, status, gap, progress, spread, detail: rowDetail(status, game, player.kickoff ?? game?.kickoff), window };
+    const opponent = status === 'bye' ? null : game?.opponent ?? null;
+    return { player, status, gap, progress, spread, detail: rowDetail(status, game, player.kickoff ?? game?.kickoff), window, opponent };
   });
   const byGap = (direction: number) => rows
     .filter(row => row.gap != null && Math.abs(row.gap) >= PACE_GAP && Math.sign(row.gap) === direction)

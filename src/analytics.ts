@@ -14,7 +14,7 @@ export function screenName(pathname: string) {
   if (!root) return 'Leagues';
   if (root === 'league') return b === 'team' ? 'Team' : b === 'match' ? 'League match' : 'League';
   if (root === 'matchday') return 'Matchday';
-  if (root === 'players') return !a || leagueSlugs.has(a) ? 'Players' : 'Player';
+  if (root === 'players') return !a || a === 'available' || leagueSlugs.has(a) ? 'Players' : 'Player';
   if (root === 'summary') return 'Standings';
   if (root === 'weekly') return 'Weekly roundup';
   if (root === 'cups') return b === 'match' ? 'Cup match' : 'Cups';
@@ -58,7 +58,8 @@ export function pageContext(pathname: string, search = ''): PageContext {
     manager = managerName(a, b);
     const weekLabel = week ? ` · Week ${week}` : '';
     screen = manager ? `${manager} · Matchday${weekLabel}` : `Matchday · ${leagueName(a)} · ${b}${weekLabel}`;
-  } else if (root === 'players' && a && leagueSlugs.has(a)) screen = `Players · ${leagueName(a)}`;
+  } else if (root === 'players' && a === 'available') screen = 'Available players';
+  else if (root === 'players' && a && leagueSlugs.has(a)) screen = b === 'available' ? `Available players · ${leagueName(a)}` : `Players · ${leagueName(a)}`;
   else if (root === 'players' && a) screen = `Player · ${a}`;
   else if (root === 'summary' && a && leagueSlugs.has(a)) screen = `Standings · ${leagueName(a)}`;
   else if (root === 'weekly' && a) screen = `Week ${a}`;

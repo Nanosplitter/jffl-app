@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { connectFirestoreEmulator, doc, getFirestore, onSnapshot } from 'firebase/firestore';
 import { isSavedHistory, type SavedHistory } from './history/savedSeason.ts';
 import { getFirebaseApp } from './firebaseApp';
@@ -43,6 +43,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     premier: empty(), championship: empty(), 'league-one': empty(),
   });
   useEffect(() => {
+    preloadLive();
     const stops = LEAGUES.map(({ slug }) => watch<LeagueSummary>('publicLeagues', slug,
       data => setSummaries(previous => ({ ...previous, [slug]: { data, loading: false, error: !data } })),
       () => setSummaries(previous => ({ ...previous, [slug]: { ...previous[slug], loading: false, error: true } }))));
@@ -74,24 +75,56 @@ function liveOk(value: unknown, slug: LeagueSlug): value is LeagueLiveSnapshot {
     && !!doc.games && typeof doc.games === 'object' && !!doc.series && typeof doc.series === 'object';
 }
 
+type LiveState = State<LeagueLiveSnapshot | null>;
+/** One app-wide subscription per league, shared by every page, so navigating never starts from empty. */
+const liveCache: Partial<Record<LeagueSlug, LiveState>> = {};
+const liveListeners = new Set<() => void>();
+const liveStarted = new Set<LeagueSlug>();
+
+function publishLive(slug: LeagueSlug, state: LiveState) {
+  liveCache[slug] = state;
+  liveListeners.forEach(listener => listener());
+}
+
+/** Start listening to one league's live document. A failed listener retries, keeping the last good copy. */
+function startLive(slug: LeagueSlug) {
+  if (liveStarted.has(slug)) return;
+  liveStarted.add(slug);
+  liveCache[slug] ??= empty();
+  const receive = (value: unknown) => publishLive(slug, { data: liveOk(value, slug) ? value : null, loading: false, error: false });
+  if (db) {
+    let attempt = 0;
+    const listen = () => onSnapshot(doc(db, 'publicLive', slug), snapshot => {
+      attempt = 0;
+      receive(snapshot.exists() ? snapshot.data() : null);
+    }, () => {
+      const kept = liveCache[slug]?.data ?? null;
+      publishLive(slug, { data: kept, loading: false, error: !kept });
+      window.setTimeout(listen, Math.min(30_000, 1_000 * 2 ** attempt++));
+    });
+    listen();
+    return;
+  }
+  if (import.meta.env.DEV) readLocal().then(data => receive(data.live?.[slug] ?? null)).catch(() => receive(null));
+  else receive(null);
+}
+
+/** Begin loading live score history for every league as soon as the site opens. */
+export function preloadLive() {
+  LEAGUES.forEach(({ slug }) => startLive(slug));
+}
+
 /** Live score history. A missing or denied document is absent, so matchday still renders. */
 export function useLive(slugs: LeagueSlug[]) {
   const key = slugs.join(',');
-  const [states, setStates] = useState<Partial<Record<LeagueSlug, State<LeagueLiveSnapshot | null>>>>({});
+  const [version, setVersion] = useState(0);
   useEffect(() => {
-    const selected = key.split(',').filter(Boolean) as LeagueSlug[];
-    const stops = selected.map(slug => {
-      setStates(previous => ({ ...previous, [slug]: previous[slug] ?? empty() }));
-      const receive = (value: unknown) => setStates(previous => ({ ...previous, [slug]: { data: liveOk(value, slug) ? value : null, loading: false, error: false } }));
-      if (db) return onSnapshot(doc(db, 'publicLive', slug), snapshot => receive(snapshot.exists() ? snapshot.data() : null), () => receive(null));
-      let cancelled = false;
-      if (import.meta.env.DEV) readLocal().then(data => { if (!cancelled) receive(data.live?.[slug] ?? null); }).catch(() => { if (!cancelled) receive(null); });
-      else receive(null);
-      return () => { cancelled = true; };
-    });
-    return () => stops.forEach(stop => stop());
+    const listener = () => setVersion(value => value + 1);
+    liveListeners.add(listener);
+    (key.split(',').filter(Boolean) as LeagueSlug[]).forEach(startLive);
+    return () => { liveListeners.delete(listener); };
   }, [key]);
-  return states;
+  return useMemo(() => Object.fromEntries((key.split(',').filter(Boolean) as LeagueSlug[]).map(slug => [slug, liveCache[slug] ?? empty()])) as Partial<Record<LeagueSlug, LiveState>>, [key, version]);
 }
 
 /** Score history kept for one season week. Absent for weeks that were never recorded. */

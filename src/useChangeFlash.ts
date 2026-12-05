@@ -18,3 +18,22 @@ export function useChangeFlash(key: string, memoryKey?: string): number {
   }, [key, memoryKey]);
   return pulse;
 }
+
+const rememberedScores = new Map<string, number | null>();
+
+/**
+ * The latest change in a score, for a short "+6.2" badge. The first value shows nothing,
+ * and a score that goes missing never counts as a change.
+ */
+export function useScoreDelta(value: number | null, memoryKey: string): { delta: number | null; pulse: number } {
+  const [state, setState] = useState<{ delta: number | null; pulse: number }>({ delta: null, pulse: 0 });
+  useEffect(() => {
+    const prior = rememberedScores.has(memoryKey) ? rememberedScores.get(memoryKey)! : undefined;
+    rememberedScores.set(memoryKey, value);
+    if (prior == null || value == null) return;
+    const delta = Math.round((value - prior) * 100) / 100;
+    if (delta === 0) return;
+    setState(current => ({ delta, pulse: current.pulse + 1 }));
+  }, [value, memoryKey]);
+  return state;
+}

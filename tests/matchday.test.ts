@@ -46,7 +46,8 @@ test('the player board splits pace, byes, and players still to come', () => {
     player({ id: '7', name: 'Silent', weekPoints: null, projectedPoints: 8, kickoff: '2026-10-18T17:00:00Z' }),
   ], games, now, 6);
   assert.deepEqual(board.playing.map(row => row.player.name), ['Hot', 'Cold', 'Close', 'Silent']);
-  assert.equal(board.playing.find(row => row.player.name === 'Hot')?.detail, 'Q3 4:12 · vs DET');
+  assert.equal(board.playing.find(row => row.player.name === 'Hot')?.detail, 'Q3 4:12');
+  assert.equal(board.playing.find(row => row.player.name === 'Hot')?.opponent, 'DET');
   assert.equal(board.playing.find(row => row.player.name === 'Silent')?.gap, null);
   assert.deepEqual(board.above.map(row => row.player.name), ['Hot', 'Done']);
   assert.deepEqual(board.below.map(row => row.player.name), ['Cold']);

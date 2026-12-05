@@ -7,6 +7,7 @@ from cadence import decide, next_slate, stamp
 from espn_adapter import fetch_league, fetch_live_scores, fetch_nfl_games, matchup_period_for_week, now_iso, validate_snapshot
 from history_archive import retain_finished_scores
 from league_config import LEAGUES
+from play_events import collect_events, fetch_game_plays
 from live_timeline import fold_live
 
 
@@ -138,6 +139,16 @@ def _with_players(lineup, players):
     return kept
 
 
+def retain_free_agents(previous, roster):
+    """Keep the last good free-agent list when this refresh could not read one."""
+    if not isinstance(roster, dict) or isinstance(roster.get("freeAgents"), list):
+        return
+    if isinstance(previous, dict) and isinstance(previous.get("freeAgents"), list):
+        roster["freeAgents"] = previous["freeAgents"]
+        if previous.get("freeAgentsAt"):
+            roster["freeAgentsAt"] = previous["freeAgentsAt"]
+
+
 def retain_lineup_locks(previous, roster, now):
     """Remember whether a starter was OUT or on IR before kickoff, then keep that fact."""
     if not isinstance(roster, dict) or not isinstance(roster.get("weeklyLineups"), list):
@@ -222,7 +233,16 @@ def _archive_live(store, document):
     archive(season, slug, week, document)
 
 
-def _record_live(store, summary, games_for, cache, now=None):
+def _big_plays(previous, games, roster, plays_for, plays_cache):
+    """Never let a play-by-play problem stop the live timeline."""
+    try:
+        return collect_events(previous, games, roster, plays_for, plays_cache)
+    except Exception as error:
+        logging.error("JFFL big plays unavailable (%s)", type(error).__name__)
+        return None
+
+
+def _record_live(store, summary, games_for, cache, now=None, roster=None, plays_for=None, plays_cache=None):
     latest = getattr(store, "latest_live", None)
     publish = getattr(store, "publish_live", None)
     if latest is None or publish is None:
@@ -243,7 +263,9 @@ def _record_live(store, summary, games_for, cache, now=None):
     finished = previous.get("week") if same_league else None
     if isinstance(finished, int) and not isinstance(finished, bool) and 1 <= finished < week:
         _archive_live(store, previous)
-    folded = fold_live(previous, summary, cache[week], now or datetime.now(timezone.utc))
+    same_week = same_league and previous.get("week") == week
+    plays = _big_plays(previous if same_week else None, cache[week], roster, plays_for or fetch_game_plays, plays_cache if plays_cache is not None else {}) if roster is not None else None
+    folded = fold_live(previous, summary, cache[week], now or datetime.now(timezone.utc), plays=plays)
     if folded:
         publish(slug, folded)
         _archive_live(store, folded)
@@ -268,9 +290,10 @@ def _clean_periods(found):
     return cleaned
 
 
-def sync_leagues(store, fetch=fetch_league, games_for=None, now=None, meta=None):
+def sync_leagues(store, fetch=fetch_league, games_for=None, now=None, meta=None, plays_for=None):
     provider = games_for or fetch_nfl_games
     cache = {}
+    plays_cache = {}
     outcomes = {}
     periods = {}
     moment = now or datetime.now(timezone.utc)
@@ -286,13 +309,14 @@ def sync_leagues(store, fetch=fetch_league, games_for=None, now=None, meta=None)
             retain_projections(previous, summary)
             retain_finished_scores(previous, summary)
             retain_lineup_locks(previous_roster, roster, moment)
+            retain_free_agents(previous_roster, roster)
             store.publish(slug, summary, roster)
             try:
                 store.fold_history(summary)
             except Exception as history_error:
                 logging.error("JFFL history archive unavailable for %s (%s)", slug, type(history_error).__name__)
             try:
-                _record_live(store, summary, provider, cache, moment)
+                _record_live(store, summary, provider, cache, moment, roster, plays_for, plays_cache)
             except Exception as live_error:
                 logging.error("JFFL live timeline unavailable for %s (%s)", slug, type(live_error).__name__)
             outcomes[slug] = "ok"
@@ -418,10 +442,11 @@ def merge_live_snapshot(summary, roster, live, moment):
     return summary, roster, True
 
 
-def sync_live(store, fetch=None, games_for=None, now=None, meta=None):
+def sync_live(store, fetch=None, games_for=None, now=None, meta=None, plays_for=None):
     """Current week and the scoreboard only. A failure leaves the last good snapshot."""
     provider = games_for or fetch_nfl_games
     live_fetch = fetch or fetch_live_scores
+    plays_cache = {}
     moment = now or datetime.now(timezone.utc)
     slate = store.slate() if callable(getattr(store, "slate", None)) else None
     period_maps = slate.get("matchupPeriods") if isinstance(slate, dict) else {}
@@ -453,7 +478,7 @@ def sync_live(store, fetch=None, games_for=None, now=None, meta=None):
                 if callable(touch):
                     touch(slug, stamp(moment))
             try:
-                _record_live(store, summary, provider, cache, moment)
+                _record_live(store, summary, provider, cache, moment, roster, plays_for, plays_cache)
             except Exception as live_error:
                 logging.error("JFFL live timeline unavailable for %s (%s)", slug, type(live_error).__name__)
             outcomes[slug] = "ok"
