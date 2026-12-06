@@ -83,6 +83,32 @@ def test_collect_keeps_saved_plays_when_a_read_fails():
     assert collect_events(saved, None, ROSTER, broken, {}) is None
 
 
+def test_collect_reads_live_games_at_the_same_time():
+    import threading
+    import time
+
+    games = {f"T{n}": {**_games("in")["KC"], "eventId": f"40{n}"} for n in range(6)}
+    running = []
+    peak = []
+    lock = threading.Lock()
+
+    def plays_for(event_id):
+        with lock:
+            running.append(event_id)
+            peak.append(len(running))
+        time.sleep(0.05)
+        with lock:
+            running.remove(event_id)
+        if event_id == "403":
+            raise TimeoutError("down")
+        return PLAYS
+
+    cache = {}
+    events, final = collect_events(None, games, ROSTER, plays_for, cache)
+    assert max(peak) > 1
+    assert cache["403"] is None and all(cache[f"40{n}"] for n in (0, 1, 2, 4, 5))
+    assert {row["game"] for row in events} == {"400", "401", "402", "404", "405"} and final == []
+
 def _summary(score):
     return {"slug": "premier", "season": 2026, "week": 13,
             "matchups": [{"homeTeamId": "4", "awayTeamId": "5", "homeScore": score, "awayScore": 0.0, "homeProjected": 100.0, "awayProjected": 90.0}]}

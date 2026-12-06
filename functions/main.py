@@ -11,8 +11,8 @@ from history_archive import fold_public_history
 from sync_service import begin_nudge, finish_nudge, run_scheduled
 
 initialize_app()
-options.set_global_options(region="us-east1", memory=options.MemoryOption.MB_256,
-                           cpu="gcf_gen1", min_instances=0, max_instances=1, concurrency=1, timeout_sec=150)
+options.set_global_options(region="us-east1", memory=options.MemoryOption.MB_512,
+                           cpu=1, min_instances=0, max_instances=1, concurrency=1, timeout_sec=300)
 
 
 class FirestoreStore:
@@ -93,7 +93,7 @@ def acquire_lease(transaction, reference, token):
     now = datetime.now(timezone.utc)
     if current.exists and current.to_dict().get("expiresAt", now) > now:
         return False
-    transaction.set(reference, {"token": token, "expiresAt": now + timedelta(seconds=165)})
+    transaction.set(reference, {"token": token, "expiresAt": now + timedelta(seconds=315)})
     return True
 
 
