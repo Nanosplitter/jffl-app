@@ -15,6 +15,7 @@ import { resolveChart } from '../src/history/chartBuild.ts';
 import { DARK_THEME, createColorMap } from '../src/history/chartKit.ts';
 import { datasetOf } from '../src/history/askRuntime.ts';
 import { buildLiveSeason } from '../src/history/liveSeason.ts';
+import { joinRosterWeeks, rosterWeekId, rosterWeeks, ROSTER_WEEKS, type StoredRoster } from '../src/rosterWeeks.ts';
 import { parseArchive, type ArchiveFile } from '../src/history/stats.ts';
 import type { Source } from '../src/history/askTools.ts';
 import { LEAGUES, type LeagueRosterSnapshot, type LeagueSlug, type LeagueSummary } from '../src/types.ts';
@@ -223,7 +224,9 @@ async function loadLive() {
         liveLog(`${slug} summary ${error instanceof Error ? error.message : 'failed'}`);
       }
       try {
-        const roster = await readDoc(config.projectId, config.apiKey, 'publicRosters', slug);
+        const main = await readDoc(config.projectId, config.apiKey, 'publicRosters', slug) as StoredRoster | null;
+        const weeks = main ? rosterWeeks(main) : [];
+        const roster = main && (weeks.length ? joinRosterWeeks(main, await Promise.all(weeks.map(week => readDoc(config.projectId, config.apiKey, ROSTER_WEEKS, rosterWeekId(main.season!, slug, week))))) : main) as Record<string, unknown> | null;
         if (roster && validRoster(roster, slug)) rosters[slug] = roster as unknown as LeagueRosterSnapshot;
         else liveLog(`${slug} roster ${roster ? 'invalid' : 'missing'}`);
       } catch (error) {

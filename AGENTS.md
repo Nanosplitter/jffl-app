@@ -48,10 +48,12 @@ and are static source data, not ESPN history.
 - Each league refresh is independent. Validate before publishing summary and
   roster documents together. A failed refresh must preserve that league's last
   good data and must not block the other leagues.
-- Published documents are `publicLeagues/{slug}`, `publicRosters/{slug}`,
+- Published documents are `publicLeagues/{slug}`, `publicRosters/{slug}`, `publicRosterWeeks/{season}-{slug}-{week}`,
   `publicHistory/{year}`, `publicLive/{slug}`, and `publicLiveWeeks/{season}-{slug}-{week}`.
   Internal lease, slate, and audience timestamps stay private. A live week document is kept for every
   season and week that was recorded. Do not replace an earlier week with a later one.
+- No published document may grow with the season. Keep per-week data in per-week documents;
+  `validate_snapshot` checks every document against Firestore's 1 MiB limit and warns at 85%.
 - Preserve meaningful user-facing history by default. Any source data, event series,
   snapshot, or derived fact that someone could reasonably want to revisit, compare,
   chart, include in a record, or ask about through Ask the archive must have a durable

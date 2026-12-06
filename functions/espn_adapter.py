@@ -12,6 +12,8 @@ from espn_api.football.player import Player
 from espn_api.football.constant import PLAYER_STATS_MAP, POSITION_MAP, PRO_TEAM_MAP
 from espn_api.requests.espn_requests import EspnFantasyRequests
 
+from roster_weeks import split_roster
+
 from league_config import LEAGUES, SEASON
 
 # Raw stat IDs avoid collisions in the library's labels (e.g. yards vs yards/game).
@@ -330,7 +332,8 @@ def validate_snapshot(summary, roster):
     if any(side is not None and side not in ids for m in summary["matchups"]
            for side in (m["homeTeamId"], m["awayTeamId"])):
         raise ValueError("Unknown matchup team")
-    for snapshot in (summary, roster):
+    main, weeks = split_roster(roster)
+    for snapshot in (summary, main, *weeks.values()):
         json.dumps(snapshot, allow_nan=False)
         size = firestore_size(snapshot) + 32
         if size > DOCUMENT_LIMIT:
