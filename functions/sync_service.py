@@ -328,7 +328,7 @@ def sync_leagues(store, fetch=fetch_league, games_for=None, now=None, meta=None,
             except Exception as metadata_error:
                 logging.error("JFFL failure status unavailable for %s (%s)", slug, type(metadata_error).__name__)
             outcomes[slug] = "error"
-            logging.error("JFFL refresh failed for %s (%s)", slug, type(error).__name__)
+            logging.error("JFFL refresh failed for %s (%s)%s", slug, type(error).__name__, _reason(error))
     if isinstance(meta, dict):
         picked = _picked_games(cache)
         if picked is not None:
@@ -336,6 +336,11 @@ def sync_leagues(store, fetch=fetch_league, games_for=None, now=None, meta=None,
         if periods:
             meta["matchupPeriods"] = periods
     return outcomes
+
+
+def _reason(error):
+    """Our own validation messages are safe to log. Provider errors may carry URLs or responses, so they stay out."""
+    return f": {error}" if type(error) is ValueError else ""
 
 
 def _number(value):
@@ -484,7 +489,13 @@ def sync_live(store, fetch=None, games_for=None, now=None, meta=None, plays_for=
             outcomes[slug] = "ok"
         except Exception as error:
             outcomes[slug] = "error"
-            logging.error("JFFL live tick failed for %s (%s)", slug, type(error).__name__)
+            mark = getattr(store, "mark_failed", None)
+            if callable(mark):
+                try:
+                    mark(slug, stamp(moment))
+                except Exception as metadata_error:
+                    logging.error("JFFL failure status unavailable for %s (%s)", slug, type(metadata_error).__name__)
+            logging.error("JFFL live tick failed for %s (%s)%s", slug, type(error).__name__, _reason(error))
     if isinstance(meta, dict):
         picked = _picked_games(cache)
         if picked is not None:

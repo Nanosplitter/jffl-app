@@ -647,3 +647,10 @@ def test_roster_under_firestore_limit_is_accepted_even_when_json_is_larger():
     roster = {"players": players}
     assert len(json.dumps(roster).encode()) > 700_000
     validate_snapshot(summary, roster)
+
+
+def test_snapshot_near_the_firestore_limit_logs_a_warning(caplog):
+    summary = {"slug": "premier", "teams": [{"id": "1"}], "matchups": []}
+    with caplog.at_level("WARNING"):
+        validate_snapshot(summary, {"players": [{"teamId": "1", "id": "1", "name": "x" * 900_000}]})
+    assert "premier snapshot is" in caplog.text

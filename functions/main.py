@@ -1,4 +1,6 @@
+import json
 import logging
+import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -9,6 +11,17 @@ from google.cloud.firestore_v1 import transactional
 from cadence import decide
 from history_archive import fold_public_history
 from sync_service import begin_nudge, finish_nudge, run_scheduled
+
+class _CloudLogFormatter(logging.Formatter):
+    """One JSON line per record, so Cloud Logging sees the real severity and alerts can match errors."""
+
+    def format(self, record):
+        return json.dumps({"severity": record.levelname, "message": record.getMessage()})
+
+
+_handler = logging.StreamHandler(sys.stdout)
+_handler.setFormatter(_CloudLogFormatter())
+logging.basicConfig(level=logging.INFO, handlers=[_handler], force=True)
 
 initialize_app()
 options.set_global_options(region="us-east1", memory=options.MemoryOption.MB_512,

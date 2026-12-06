@@ -332,12 +332,17 @@ def validate_snapshot(summary, roster):
         raise ValueError("Unknown matchup team")
     for snapshot in (summary, roster):
         json.dumps(snapshot, allow_nan=False)
-        if firestore_size(snapshot) + 32 > DOCUMENT_LIMIT:
-            raise ValueError("Snapshot exceeds conservative Firestore document limit")
+        size = firestore_size(snapshot) + 32
+        if size > DOCUMENT_LIMIT:
+            raise ValueError(f"Snapshot is {size} bytes, over the {DOCUMENT_LIMIT} byte Firestore document limit")
+        if size > DOCUMENT_WARNING:
+            logging.warning("JFFL %s snapshot is %s bytes, %s%% of the Firestore document limit",
+                            summary.get("slug"), size, round(100 * size / DOCUMENT_LIMIT))
 
 
 # Firestore rejects documents over 1 MiB (1,048,576 bytes) of stored size. Keep room for the name and indexes.
 DOCUMENT_LIMIT = 1_000_000
+DOCUMENT_WARNING = 850_000
 
 
 def firestore_size(value):
