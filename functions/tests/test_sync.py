@@ -1,3 +1,4 @@
+import json
 import copy
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -356,7 +357,7 @@ def test_invalid_snapshot_cannot_be_published():
     with pytest.raises(ValueError):
         validate_snapshot(summary, {"players": [{"teamId": "2", "id": "1", "name": "Wrong owner"}]})
     with pytest.raises(ValueError):
-        validate_snapshot(summary, {"players": [{"teamId": "1", "id": "1", "name": "x" * 710_000}]})
+        validate_snapshot(summary, {"players": [{"teamId": "1", "id": "1", "name": "x" * 1_010_000}]})
 
 
 def test_requests_have_timeouts_and_do_not_retry_auth_failures(monkeypatch):
@@ -637,3 +638,12 @@ def test_sync_reads_the_previous_roster_when_it_locks_a_starter():
     locked = store.snapshots["premier"][1]["weeklyLineups"][0]["players"][0]
     assert locked["locked"] == {"reason": "out", "at": KICK}
     assert locked["points"] == 0
+
+
+def test_roster_under_firestore_limit_is_accepted_even_when_json_is_larger():
+    # Short numbers and repeated keys make JSON longer than Firestore's stored size. A 760 KB JSON roster still fits.
+    summary = {"teams": [{"id": "1"}], "matchups": []}
+    players = [{"teamId": "1", "id": str(i), "name": "Player", "weeklyStats": [{"week": w, "points": 1} for w in range(14)]} for i in range(1, 2000)]
+    roster = {"players": players}
+    assert len(json.dumps(roster).encode()) > 700_000
+    validate_snapshot(summary, roster)

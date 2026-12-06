@@ -331,9 +331,26 @@ def validate_snapshot(summary, roster):
            for side in (m["homeTeamId"], m["awayTeamId"])):
         raise ValueError("Unknown matchup team")
     for snapshot in (summary, roster):
-        encoded = json.dumps(snapshot, allow_nan=False).encode()
-        if len(encoded) > 700_000:
+        json.dumps(snapshot, allow_nan=False)
+        if firestore_size(snapshot) + 32 > DOCUMENT_LIMIT:
             raise ValueError("Snapshot exceeds conservative Firestore document limit")
+
+
+# Firestore rejects documents over 1 MiB (1,048,576 bytes) of stored size. Keep room for the name and indexes.
+DOCUMENT_LIMIT = 1_000_000
+
+
+def firestore_size(value):
+    """Stored size by Firestore's rules: strings and names count their bytes plus one, numbers and times eight."""
+    if isinstance(value, dict):
+        return sum(len(str(key).encode()) + 1 + firestore_size(item) for key, item in value.items())
+    if isinstance(value, (list, tuple)):
+        return sum(firestore_size(item) for item in value)
+    if isinstance(value, str):
+        return len(value.encode()) + 1
+    if value is None or isinstance(value, bool):
+        return 1
+    return 8
 
 
 def weekly_matchups(boundary, current_week):
