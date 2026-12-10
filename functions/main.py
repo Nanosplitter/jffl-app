@@ -10,6 +10,7 @@ from google.cloud.firestore_v1 import transactional
 
 from cadence import decide
 from history_archive import fold_public_history
+from roster_weeks import COLLECTION as ROSTER_WEEKS, join_roster, merge_week, split_roster, week_id
 from sync_service import begin_nudge, finish_nudge, run_scheduled
 
 class _CloudLogFormatter(logging.Formatter):
@@ -36,14 +37,40 @@ class FirestoreStore:
         snapshot = self.db.collection("publicLeagues").document(slug).get()
         return snapshot.to_dict() if snapshot.exists else None
 
+    def _weeks(self, season, slug, weeks):
+        refs = [self.db.collection(ROSTER_WEEKS).document(week_id(season, slug, week)) for week in weeks]
+        found = {}
+        for snapshot in self.db.get_all(refs) if refs else []:
+            if snapshot.exists:
+                document = snapshot.to_dict()
+                found[document.get("week")] = document
+        return found
+
     def latest_roster(self, slug):
         snapshot = self.db.collection("publicRosters").document(slug).get()
-        return snapshot.to_dict() if snapshot.exists else None
+        if not snapshot.exists:
+            return None
+        main = snapshot.to_dict()
+        if "weeks" not in main:
+            return main
+        return join_roster(main, self._weeks(main.get("season"), slug, main.get("weeks") or []).values())
 
     def publish(self, slug, summary, roster):
+        """The roster and each changed week go out together, so a reader never sees a roster without its weeks."""
+        main, weeks = split_roster(roster)
+        season = main.get("season")
+        previous = self.db.collection("publicRosters").document(slug).get()
+        previous = previous.to_dict() if previous.exists else {}
+        if previous.get("season") == season:
+            main["weeks"] = sorted(set(main["weeks"]) | {w for w in previous.get("weeks") or [] if isinstance(w, int)})
+        stored = self._weeks(season, slug, sorted(weeks))
         batch = self.db.batch()
+        for week, document in weeks.items():
+            merged = merge_week(stored.get(week), document)
+            if merged != stored.get(week):
+                batch.set(self.db.collection(ROSTER_WEEKS).document(week_id(season, slug, week)), merged)
         batch.set(self.db.collection("publicLeagues").document(slug), summary)
-        batch.set(self.db.collection("publicRosters").document(slug), roster)
+        batch.set(self.db.collection("publicRosters").document(slug), main)
         batch.commit()
 
     def latest_live(self, slug):

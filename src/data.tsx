@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { connectFirestoreEmulator, doc, getFirestore, onSnapshot } from 'firebase/firestore';
 import { isSavedHistory, type SavedHistory } from './history/savedSeason.ts';
 import { getFirebaseApp } from './firebaseApp';
+import { joinRosterWeeks, rosterWeekId, rosterWeeks, ROSTER_WEEKS, type StoredRoster } from './rosterWeeks';
 import { LEAGUES, type LeagueLiveSnapshot, type LeagueRosterSnapshot, type LeagueSlug, type LeagueSummary } from './types';
 
 type State<T> = { data: T | null; loading: boolean; error: boolean };
@@ -60,9 +61,31 @@ export function useRosters(slugs: LeagueSlug[]) {
     const selected = key.split(',').filter(Boolean) as LeagueSlug[];
     const stops = selected.map(slug => {
       setStates(previous => ({ ...previous, [slug]: previous[slug] ?? empty() }));
-      return watch<LeagueRosterSnapshot>('publicRosters', slug,
-        data => setStates(previous => ({ ...previous, [slug]: { data, loading: false, error: !data } })),
-        () => setStates(previous => ({ ...previous, [slug]: { ...previous[slug] ?? empty(), loading: false, error: true } })));
+      const fail = () => setStates(previous => ({ ...previous, [slug]: { ...previous[slug] ?? empty(), loading: false, error: true } }));
+      const receive = (data: LeagueRosterSnapshot | null) => setStates(previous => ({ ...previous, [slug]: { data, loading: false, error: !data } }));
+      // Each week lives in its own document. Show the roster once every week it lists has arrived.
+      let main: StoredRoster | null = null;
+      const weekDocs = new Map<number, unknown>();
+      const weekStops = new Map<number, () => void>();
+      const emit = () => {
+        if (!main) return receive(null);
+        const weeks = rosterWeeks(main);
+        if (weeks.every(week => weekDocs.has(week))) receive(joinRosterWeeks(main, weeks.map(week => weekDocs.get(week))));
+      };
+      const stopMain = watch<StoredRoster>('publicRosters', slug, data => {
+        main = data;
+        const weeks = data ? rosterWeeks(data) : [];
+        for (const [week, stop] of weekStops) if (!weeks.includes(week)) { stop(); weekStops.delete(week); weekDocs.delete(week); }
+        if (db && data) for (const week of weeks) {
+          if (weekStops.has(week)) continue;
+          weekStops.set(week, onSnapshot(doc(db, ROSTER_WEEKS, rosterWeekId(data.season!, slug, week)), snapshot => {
+            weekDocs.set(week, snapshot.exists() ? snapshot.data() : null);
+            emit();
+          }, () => { weekDocs.set(week, null); emit(); }));
+        }
+        emit();
+      }, fail);
+      return () => { stopMain(); weekStops.forEach(stop => stop()); };
     });
     return () => stops.forEach(stop => stop());
   }, [key]);
