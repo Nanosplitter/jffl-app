@@ -332,13 +332,19 @@ async function restSearch(query: string, apiKey: string, signal?: AbortSignal): 
       systemInstruction: { parts: [{ text: SEARCH_SYSTEM }] },
       tools: [{ googleSearch: {} }],
       contents: [{ role: 'user', parts: [{ text: query }] }],
-      generationConfig: { maxOutputTokens: SEARCH_MAX_OUTPUT_TOKENS, thinkingConfig: { thinkingLevel: 'minimal' } },
+      generationConfig: { maxOutputTokens: SEARCH_MAX_OUTPUT_TOKENS },
     }),
     signal,
   });
-  if (!response.ok) throw new Error(`Gemini returned ${response.status}`);
+  if (!response.ok) {
+    console.error(`live: search returned ${response.status}`);
+    throw new Error(`Gemini returned ${response.status}`);
+  }
   const lookup = readGrounding(await response.json());
-  if (!lookup.text.trim()) throw new Error('empty');
+  if (!lookup.text.trim()) {
+    console.error('live: search returned no passage');
+    throw new Error('empty');
+  }
   return lookup;
 }
 

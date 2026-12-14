@@ -96,7 +96,7 @@ export async function loadAssistant(managers: string[], live?: LivePromptInfo | 
     model: remote.ask_model,
     systemInstruction: SEARCH_SYSTEM,
     tools: [{ googleSearch: {} }] as never,
-    generationConfig: { maxOutputTokens: SEARCH_MAX_OUTPUT_TOKENS, thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } },
+    generationConfig: { maxOutputTokens: SEARCH_MAX_OUTPUT_TOKENS },
   })) : undefined;
   return { model, hardModel, modelName: remote.ask_model, mock: false, ...(search ? { search } : {}) };
 }
