@@ -341,6 +341,8 @@ test('every tool declaration is valid for Gemini and the prompt carries the sche
   assert.match(livePrompt, /do not present the old result as current/);
   assert.match(livePrompt, /call web_search again for only the missing part/);
   assert.match(livePrompt, /places 11 and below have no JFFL match/);
+  assert.match(prompt, /Answer a question about someone's chances/);
+  assert.doesNotMatch(prompt, /Never predict outcomes/);
   assert.doesNotMatch(livePrompt, /unrelated to the league/);
   assert.match(prompt, /Jeff, Becky/);
   assert.match(prompt, /Table team_games/);
