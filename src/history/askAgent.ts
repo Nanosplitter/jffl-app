@@ -172,11 +172,17 @@ async function lookupWeb(search: AgentOptions['search'], rawArgs: unknown, signa
     if (signal?.aborted) throw new AgentAborted();
     const sources = cleanSources(lookup.sources);
     if (!lookup.text.trim()) return { searches: searches + 1, run: fail(SEARCH_EMPTY), sources: [] };
+    const again = searches + 1 < MAX_WEB_SEARCHES;
+    const note = lookup.truncated
+      ? `${SEARCH_NOTE} ${again
+        ? 'The passage was cut off before it finished. Call web_search again for only the missing part. Do not tell the user the lookup was incomplete while a lookup is still allowed.'
+        : 'The passage was cut off and no further lookup is allowed. Answer from this passage and say what it did not include.'}`
+      : SEARCH_NOTE;
     return {
       searches: searches + 1,
       sources: sources.slice(0, 8),
       suggestionsHtml: lookup.suggestionsHtml,
-      run: { note: LIVE_NOTE, response: { ok: true, passage: lookup.text.trim(), sources: sources.slice(0, 8), note: SEARCH_NOTE } },
+      run: { note: LIVE_NOTE, response: { ok: true, passage: lookup.text.trim(), ...(lookup.truncated ? { incomplete: true } : {}), sources: sources.slice(0, 8), note } },
     };
   } catch (error) {
     if (error instanceof AgentAborted || signal?.aborted) throw error instanceof AgentAborted ? error : new AgentAborted();

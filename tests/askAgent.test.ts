@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { isRetryableNotice, retryNotice, rewindLastTurn, runAgent, splitFollowUps, STEP_LIMIT_NOTICE, trimHistory, fitHistory, turnCount, type AgentEvent, type ModelContent, type ModelFunctionCall, type ModelLike, type ModelResponse } from '../src/history/askAgent.ts';
 import { buildSystemPrompt, declarationsFor, TOOL_DECLARATIONS } from '../src/history/askDeclarations.ts';
-import { readGrounding, SEARCH_LIMIT, SEARCH_SYSTEM, SEARCH_UNAVAILABLE, suggestionDocument, suggestionHtml } from '../src/history/askSearch.ts';
+import { MAX_SEARCH_CHARS, readGrounding, SEARCH_LIMIT, SEARCH_SYSTEM, SEARCH_UNAVAILABLE, suggestionDocument, suggestionHtml } from '../src/history/askSearch.ts';
 import { checkLimits, COOLDOWN_MS, DAILY_SOFT_LIMIT, friendlyError, MAX_INPUT_CHARS, MAX_TURNS, readDaily } from '../src/history/askGuards.ts';
 import { createMockModel } from '../src/history/askMock.ts';
 import { createSession } from '../src/history/askRuntime.ts';
@@ -237,6 +237,35 @@ test('a live lookup without a search function tells the model it is unavailable'
   assert.equal(reply.error, SEARCH_UNAVAILABLE);
 });
 
+test('a cut-off lookup says so and leaves the next lookup for the missing part', async () => {
+  const contents: ModelContent[] = [];
+  const queries: string[] = [];
+  await runAgent({
+    model: fakeModel([
+      { calls: [{ name: 'web_search', args: { query: 'current tables' } }] },
+      { calls: [{ name: 'web_search', args: { query: 'the clubs the first passage missed' } }] },
+      { text: 'The rest of the table.\nFollow-ups: Who is tenth?' },
+    ]),
+    session: createSession(archive), contents, message: 'What are the tables?',
+    search: async query => {
+      queries.push(query);
+      return {
+        text: query.includes('missed') ? 'Place 5 is a public club.' : 'Place 1 is a public club.',
+        sources: [{ title: 'Table', url: 'https://example.test/table' }],
+        truncated: !query.includes('missed'),
+      };
+    },
+  });
+  assert.deepEqual(queries, ['current tables', 'the clubs the first passage missed']);
+  const replies = (contents[2].parts as Array<{ functionResponse: { response: { incomplete?: boolean; note: string } } }>).map(part => part.functionResponse.response);
+  assert.equal(replies[0].incomplete, true);
+  assert.match(replies[0].note, /cut off before it finished/);
+  assert.match(replies[0].note, /Call web_search again/);
+  const follow = (contents[4].parts as Array<{ functionResponse: { response: { incomplete?: boolean; note: string } } }>).map(part => part.functionResponse.response);
+  assert.equal(follow[0].incomplete, undefined);
+  assert.doesNotMatch(follow[0].note, /cut off/);
+});
+
 test('grounding metadata becomes a passage, links, and suggestion HTML', () => {
   const lookup = readGrounding({
     candidates: [{
@@ -268,6 +297,15 @@ test('grounding metadata becomes a passage, links, and suggestion HTML', () => {
   assert.equal(lightDoc.includes('#f4f5f6'), false);
   const fromSdk = readGrounding({ text: () => 'From the method.', candidates: [] });
   assert.equal(fromSdk.text, 'From the method.');
+  assert.equal(fromSdk.truncated, undefined);
+  const cutOff = readGrounding({
+    candidates: [{ content: { parts: [{ text: 'Place 1 is Arsenal. Place 2 is' }] }, finishReason: 'MAX_TOKENS', groundingMetadata: {} }],
+  });
+  assert.equal(cutOff.truncated, true);
+  assert.match(cutOff.text, /Arsenal/);
+  const shortened = readGrounding({ candidates: [{ content: { parts: [{ text: 'y'.repeat(MAX_SEARCH_CHARS + 5) }] }, finishReason: 'STOP' }] });
+  assert.equal(shortened.truncated, true);
+  assert.equal(shortened.text.length, MAX_SEARCH_CHARS);
 });
 
 test('every tool declaration is valid for Gemini and the prompt carries the schema', () => {
@@ -295,9 +333,9 @@ test('every tool declaration is valid for Gemini and the prompt carries the sche
   assert.match(prompt, /unrelated to the league/);
   assert.doesNotMatch(prompt, /web_search is for a public fact/);
   const livePrompt = buildSystemPrompt(['Jeff'], { season: 2026, week: 14, asOf: null, players: true }, { web: true });
-  assert.match(SEARCH_SYSTEM, /places 1 through 10 of every league named/);
-  assert.match(livePrompt, /top 10 of the Premier League/);
-  assert.match(livePrompt, /call web_search again for only the missing leagues/);
+  assert.doesNotMatch(SEARCH_SYSTEM, /places 1 through 10/);
+  assert.match(livePrompt, /web_search for the current Premier League/);
+  assert.match(livePrompt, /call web_search again for only the missing part/);
   assert.match(livePrompt, /places 11 and below have no JFFL match/);
   assert.doesNotMatch(livePrompt, /unrelated to the league/);
   assert.match(prompt, /Jeff, Becky/);
