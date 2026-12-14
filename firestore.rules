@@ -17,7 +17,7 @@ service cloud.firestore {
       return value is string && value.size() > 0 && value.size() <= max;
     }
     function shareMessageOk() {
-      return request.resource.data.keys().hasOnly(['role', 'text', 'charts', 'cards', 'order'])
+      return request.resource.data.keys().hasOnly(['role', 'text', 'charts', 'cards', 'webSources', 'order'])
         && request.resource.data.role in ['user', 'assistant']
         && request.resource.data.text is string
         && request.resource.data.text.size() <= 400000
@@ -27,6 +27,7 @@ service cloud.firestore {
         && request.resource.data.order >= 0
         && request.resource.data.order < 200
         && (!('cards' in request.resource.data) || (request.resource.data.cards is list && request.resource.data.cards.size() <= 4))
+        && (!('webSources' in request.resource.data) || (request.resource.data.webSources is list && request.resource.data.webSources.size() <= 16))
         && request.resource.size() < 900000;
     }
 
@@ -77,7 +78,7 @@ service cloud.firestore {
         match /messages/{messageId} {
           allow get, list: if isOwner(uid);
           allow create, update: if isOwner(uid)
-            && request.resource.data.keys().hasOnly(['role', 'text', 'charts', 'cards', 'followUps', 'error', 'order'])
+            && request.resource.data.keys().hasOnly(['role', 'text', 'charts', 'cards', 'followUps', 'webSources', 'searchSuggestions', 'error', 'order'])
             && request.resource.data.role in ['user', 'assistant']
             && request.resource.data.text is string
             && request.resource.data.text.size() <= 400000
@@ -89,6 +90,8 @@ service cloud.firestore {
             && request.resource.data.order >= 0
             && request.resource.data.order < 500
             && (!('cards' in request.resource.data) || (request.resource.data.cards is list && request.resource.data.cards.size() <= 4))
+            && (!('webSources' in request.resource.data) || (request.resource.data.webSources is list && request.resource.data.webSources.size() <= 16))
+            && (!('searchSuggestions' in request.resource.data) || (request.resource.data.searchSuggestions is string && request.resource.data.searchSuggestions.size() <= 20000))
             && (!('error' in request.resource.data) || (request.resource.data.error is string && request.resource.data.error.size() <= 500))
             && request.resource.size() < 900000;
           allow delete: if isOwner(uid);

@@ -11,6 +11,7 @@ import type { SummaryMap } from './competitions';
 import { aiConfigured } from './firebaseApp';
 import { parseAnswer, type Inline } from './history/answerText.ts';
 import { AgentAborted, fitHistory, isRetryableNotice, MAX_HARD_STEPS, retryNotice, rewindLastTurn, runAgent, splitFollowUps, trimHistory, turnCount, type ModelContent } from './history/askAgent.ts';
+import type { WebSource } from './history/askSearch.ts';
 import { describeCard, managerLinks, nameMatcher, splitNames, type CardItem } from './history/askCards.ts';
 import type { LivePromptInfo } from './history/askDeclarations.ts';
 import { checkLimits, DAILY_KEY, friendlyError, MAX_INPUT_CHARS, readDaily } from './history/askGuards.ts';
@@ -65,6 +66,14 @@ function Answer({ text, links }: { text: string; links?: Map<string, string> }) 
   return <div className="ask-answer">{blocks.map((block, index) => block.type === 'p'
     ? <p key={index}>{inline(block.inline)}</p>
     : <ul key={index}>{block.items.map((item, position) => <li key={position}>{inline(item)}</li>)}</ul>)}</div>;
+}
+
+function WebSources({ sources, suggestionsHtml }: { sources?: WebSource[]; suggestionsHtml?: string }) {
+  if (!sources?.length && !suggestionsHtml) return null;
+  return <div className="ask-sources">
+    {sources?.length ? <><p className="ask-sources-label">Sources</p><ul>{sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.title}</a></li>)}</ul></> : null}
+    {suggestionsHtml ? <iframe className="ask-search-suggestions" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" title="Google Search suggestions" srcDoc={suggestionsHtml} /> : null}
+  </div>;
 }
 
 function ShareBox({ url, frozen, onCopy }: { url: string; frozen?: boolean; onCopy: () => void }) {
@@ -294,7 +303,7 @@ export function AskPage() {
     try {
       if (effort === 'high') {
         rewindLastTurn(contents.current, session);
-        patch(answerId, { text: '', charts: [], cards: [], followUps: [], error: undefined });
+        patch(answerId, { text: '', charts: [], cards: [], followUps: [], webSources: undefined, searchSuggestions: undefined, error: undefined });
       }
       if (!rostersReady.current) { setNote('Loading this season'); await loadRosters(); }
       setNote('Connecting to the assistant');
@@ -311,6 +320,7 @@ export function AskPage() {
       const result = await runAgent({
         model: effort === 'high' ? assistant.current.hardModel : assistant.current.model,
         session, contents: contents.current, message: text, signal,
+        search: assistant.current.search,
         maxSteps: effort === 'high' ? MAX_HARD_STEPS : undefined,
         onEvent: event => {
           if (event.type === 'step') { stepText = ''; patch(answerId, { text: '' }); }
@@ -325,6 +335,8 @@ export function AskPage() {
       patch(answerId, {
         text: answer || (result.charts.length || result.cards.length ? 'Here it is.' : ''),
         followUps: kind ? [] : followUps,
+        webSources: result.webSources.length ? result.webSources : undefined,
+        searchSuggestions: result.suggestionsHtml,
         error: kind ? retryNotice(kind, effort) : undefined,
       });
     } catch (error) {
@@ -534,7 +546,7 @@ export function AskPage() {
 
   return <div className={`ask-page${messages.length ? ' ask-has-thread' : ''}`}>
     <ArchiveNav />
-    <section className="page-intro"><div><p className="eyebrow">League archive</p><h1>Ask the archive</h1><p className="intro-copy">Ask about 24 seasons of JFFL history{archive.live ? ' and the season in progress' : ''} in your own words. The assistant looks the answer up in the archive and can draw a chart you can adjust.</p><LiveNote archive={archive} /></div></section>
+    <section className="page-intro"><div><p className="eyebrow">League archive</p><h1>Ask the archive</h1><p className="intro-copy">Ask about 24 seasons of JFFL history{archive.live ? ' and the season in progress' : ''} in your own words. The assistant looks the answer up in the archive, can draw a chart you can adjust, and can check a live public source.</p><LiveNote archive={archive} /></div></section>
 
     {unavailable && <p className="notice" role="status">The assistant is not switched on for this site yet. The archive pages and any shared links still work.</p>}
     {mock && <p className="notice" role="status">Local test assistant: canned wording, real archive numbers. It is only available in development.</p>}
@@ -547,7 +559,7 @@ export function AskPage() {
     <div className="ask-thread">
       {messages.length === 0 && <div className="ask-empty-state">
         <h2>Try a question</h2>
-        <p>Answers come only from the league archive (2002 to 2025){archive.live ? ' and this season’s league data, which can include games still being played' : ''}. Questions are sent to Google’s Gemini through Firebase, so please do not include personal details.</p>
+        <p>League numbers come from the archive (2002 to 2025){archive.live ? ' and this season’s league data, which can include games still being played' : ''}. A question about a public fact outside the league can be looked up on Google Search, and the answer lists the source. Questions and those lookups are sent to Google, so please do not include personal details.</p>
         {(archive.live ? [LIVE_STARTERS, ...STARTERS] : STARTERS).map(group => <div key={group.title} className="ask-starter-group">
           <h3>{group.title}</h3>
           <div className="ask-starters">{group.items.map(item => <button key={item} type="button" disabled={busy || unavailable} onClick={() => void send(item)}>{item}</button>)}</div>
@@ -564,6 +576,7 @@ export function AskPage() {
           </div>
           {streaming && !message.text && <p className="ask-progress">{note || 'Working'}…</p>}
           {message.text && <Answer text={message.text} links={links} />}
+          {!streaming && <WebSources sources={message.webSources} suggestionsHtml={message.searchSuggestions} />}
           {streaming && message.text && note && note !== 'Thinking' && note !== 'Thinking harder' && <p className="ask-progress">{note}…</p>}
           {message.cards?.length ? <AskCardList cards={message.cards} summaries={summaries} /> : null}
           {message.charts.length > 0 && <div className="ask-charts">{message.charts.map(chart => <ChartView
@@ -804,6 +817,7 @@ export function AskSavedSharePage() {
       {built.map(({ message, charts, session, skipped }) => <div key={message.id} className={`ask-msg ${message.role}`}>
         {message.role === 'user' ? <div className="ask-bubble-user"><span className="sr-only">Asked: </span>{message.text}</div> : <>
           {message.text && <Answer text={message.text} links={links} />}
+          <WebSources sources={message.webSources} />
           {!!skipped && <p className="notice">{skipped} chart{skipped === 1 ? '' : 's'} could not be rebuilt.</p>}
           {message.cards.length > 0 && <AskCardList cards={message.cards.map((spec, index) => ({ id: `${message.id}-card-${index}`, spec }))} summaries={summaries} />}
           {session && charts.length > 0 && <div className="ask-charts">{charts.map(chart => <ChartView key={chart.id} spec={chart.spec} session={session} color={color} dark={dark} initialControls={chart.controls} onAsk={prompt => navigate('/archive/ask', { state: { prompt } })} />)}</div>}

@@ -10,7 +10,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { runAgent, splitFollowUps, type AgentEvent, type ModelContent, type ModelLike, type ModelResponse } from '../src/history/askAgent.ts';
-import { buildSystemPrompt, TOOL_DECLARATIONS } from '../src/history/askDeclarations.ts';
+import { buildSystemPrompt, declarationsFor } from '../src/history/askDeclarations.ts';
 import { GOLDEN, unsupportedNumbers, type Golden } from '../src/history/askEval.ts';
 import { createSession } from '../src/history/askRuntime.ts';
 import { buildLiveSeason } from '../src/history/liveSeason.ts';
@@ -40,7 +40,7 @@ function restModel(system: string): ModelLike {
       const url = `${process.env.GEMINI_API_BASE ?? 'https://generativelanguage.googleapis.com'}/v1beta/models/${encodeURIComponent(modelName)}:streamGenerateContent?alt=sse`;
       const body = {
         systemInstruction: { parts: [{ text: system }] },
-        tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
+        tools: [{ functionDeclarations: declarationsFor(false) }],
         contents: request.contents,
         generationConfig: { maxOutputTokens: 2048, ...(thinking === 'default' ? {} : { thinkingConfig: { thinkingLevel: thinking } }) },
       };

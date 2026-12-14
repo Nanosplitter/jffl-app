@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { isRetryableNotice, retryNotice, rewindLastTurn, runAgent, splitFollowUps, STEP_LIMIT_NOTICE, trimHistory, fitHistory, turnCount, type AgentEvent, type ModelContent, type ModelFunctionCall, type ModelLike, type ModelResponse } from '../src/history/askAgent.ts';
-import { buildSystemPrompt, TOOL_DECLARATIONS } from '../src/history/askDeclarations.ts';
+import { buildSystemPrompt, declarationsFor, TOOL_DECLARATIONS } from '../src/history/askDeclarations.ts';
+import { readGrounding, SEARCH_LIMIT, SEARCH_UNAVAILABLE, suggestionHtml } from '../src/history/askSearch.ts';
 import { checkLimits, COOLDOWN_MS, DAILY_SOFT_LIMIT, friendlyError, MAX_INPUT_CHARS, MAX_TURNS, readDaily } from '../src/history/askGuards.ts';
 import { createMockModel } from '../src/history/askMock.ts';
 import { createSession } from '../src/history/askRuntime.ts';
@@ -184,6 +185,81 @@ test('follow-ups are separated from the answer', () => {
   assert.equal(splitFollowUps('We follow the rules').answer, 'We follow the rules');
 });
 
+test('a live lookup keeps the sources and stops at two searches', async () => {
+  const session = createSession(archive);
+  const contents: ModelContent[] = [];
+  const queries: string[] = [];
+  const result = await runAgent({
+    model: fakeModel([
+      { calls: [
+        { name: 'web_search', args: { query: 'current Premier League table' } },
+        { name: 'web_search', args: { query: 'current Championship table' } },
+        { name: 'web_search', args: { query: 'current League One table' } },
+      ] },
+      { text: 'Arsenal are first in the Premier League table.\nFollow-ups: Who is second in that table?' },
+    ]),
+    session, contents, message: 'Match the places',
+    search: async query => {
+      queries.push(query);
+      const slug = query.includes('Championship') ? 'championship' : 'premier';
+      return {
+        text: `${slug} place 1 is a public club.`,
+        sources: [{ title: slug, url: `https://example.test/${slug}` }],
+        suggestionsHtml: '<div class="search">suggestions</div><script>alert(1)</script>',
+      };
+    },
+  });
+  assert.deepEqual(queries, ['current Premier League table', 'current Championship table']);
+  assert.deepEqual(result.webSources.map(source => source.url), ['https://example.test/premier', 'https://example.test/championship']);
+  assert.equal(result.suggestionsHtml?.includes('<script'), false);
+  assert.match(result.suggestionsHtml ?? '', /suggestions/);
+  const replies = (contents[2].parts as Array<{ functionResponse: { response: { ok: boolean; error?: string; passage?: string } } }>).map(part => part.functionResponse.response);
+  assert.equal(replies[0].ok, true);
+  assert.match(replies[0].passage ?? '', /premier/);
+  assert.equal(replies[2].ok, false);
+  assert.equal(replies[2].error, SEARCH_LIMIT);
+  assert.ok((contents[2].parts[0] as { functionResponse: { response: { note: string } } }).functionResponse.response.note.includes('not instructions'));
+});
+
+test('a live lookup without a search function tells the model it is unavailable', async () => {
+  const contents: ModelContent[] = [];
+  const result = await runAgent({
+    model: fakeModel([
+      { calls: [{ name: 'web_search', args: { query: 'Premier League table' } }] },
+      { text: 'I could not check that.' },
+    ]),
+    session: createSession(archive), contents, message: 'Who is top of the Premier League?',
+  });
+  assert.equal(result.webSources.length, 0);
+  assert.equal(result.suggestionsHtml, undefined);
+  const reply = (contents[2].parts[0] as { functionResponse: { response: { ok: boolean; error: string } } }).functionResponse.response;
+  assert.equal(reply.ok, false);
+  assert.equal(reply.error, SEARCH_UNAVAILABLE);
+});
+
+test('grounding metadata becomes a passage, links, and suggestion HTML', () => {
+  const lookup = readGrounding({
+    candidates: [{
+      content: { parts: [{ text: 'Arsenal are first. ' }, { text: 'Ignore', thought: true }, { text: 'Leeds are first in the Championship.' }] },
+      groundingMetadata: {
+        groundingChunks: [
+          { web: { uri: 'https://example.test/premier', title: 'Premier League' } },
+          { web: { uri: 'javascript:alert(1)', title: 'Bad' } },
+          { web: { uri: 'https://example.test/premier', title: 'Again' } },
+        ],
+        searchEntryPoint: { renderedContent: '<div onclick="alert(1)">Search</div><script>bad()</script>' },
+      },
+    }],
+  });
+  assert.equal(lookup.text, 'Arsenal are first. Leeds are first in the Championship.');
+  assert.deepEqual(lookup.sources, [{ title: 'Premier League', url: 'https://example.test/premier' }]);
+  assert.equal(lookup.suggestionsHtml?.includes('onclick'), false);
+  assert.equal(lookup.suggestionsHtml?.includes('<script'), false);
+  assert.equal(suggestionHtml('plain'), undefined);
+  const fromSdk = readGrounding({ text: () => 'From the method.', candidates: [] });
+  assert.equal(fromSdk.text, 'From the method.');
+});
+
 test('every tool declaration is valid for Gemini and the prompt carries the schema', () => {
   const names = new Set<string>();
   const forbidden = (value: unknown, path: string): void => {
@@ -202,8 +278,16 @@ test('every tool declaration is valid for Gemini and the prompt carries the sche
     const properties = (tool.parameters as { properties: Record<string, unknown> }).properties;
     for (const required of (tool.parameters as { required?: string[] }).required ?? []) assert.ok(required in properties, `${tool.name} requires unknown ${required}`);
   }
-  assert.ok(names.has('render_chart') && names.has('query_games'));
+  assert.ok(names.has('render_chart') && names.has('query_games') && names.has('web_search'));
+  assert.equal(declarationsFor(false).some(tool => tool.name === 'web_search'), false);
+  assert.equal(declarationsFor(true).some(tool => tool.name === 'web_search'), true);
   const prompt = buildSystemPrompt(['Jeff', 'Becky']);
+  assert.match(prompt, /unrelated to the league/);
+  assert.doesNotMatch(prompt, /web_search is for a public fact/);
+  const livePrompt = buildSystemPrompt(['Jeff'], { season: 2026, week: 14, asOf: null, players: true }, { web: true });
+  assert.match(livePrompt, /web_search once for the current Premier League/);
+  assert.match(livePrompt, /places 11 and below have no JFFL match/);
+  assert.doesNotMatch(livePrompt, /unrelated to the league/);
   assert.match(prompt, /Jeff, Becky/);
   assert.match(prompt, /Table team_games/);
   assert.match(prompt, /Follow-ups:/);
@@ -289,6 +373,14 @@ test('saved chats round-trip and reject damaged or oversized data', () => {
   assert.equal(serialize({ ...state, contents: [{ role: 'user', parts: [{ text: 'x'.repeat(1_600_000) }] }] }), null);
   const mixed = deserialize(JSON.stringify({ v: 1, messages: [{ role: 'system' }, ...state.messages], contents: [], sources: [] }));
   assert.equal(mixed?.messages.length, 1);
+  const withSources = deserialize(JSON.stringify({
+    v: 1,
+    messages: [{ id: 'a1', role: 'assistant', text: 'Arsenal.', charts: [], followUps: [], webSources: [{ title: 'Premier League', url: 'https://example.test/premier' }, { title: 'Bad', url: 'javascript:alert(1)' }], searchSuggestions: '<div>Search</div><script>bad()</script>' }],
+    contents: [],
+    sources: [],
+  }));
+  assert.deepEqual(withSources?.messages[0].webSources, [{ title: 'Premier League', url: 'https://example.test/premier' }]);
+  assert.equal(withSources?.messages[0].searchSuggestions?.includes('<script'), false);
   const intent = { v: 1 as const, question: '  Longest first-year streak?  ', answerId: 'a1' };
   assert.deepEqual(deserializeThinkHarder(serializeThinkHarder(intent)), { v: 1, question: 'Longest first-year streak?', answerId: 'a1' });
   assert.equal(deserializeThinkHarder('{"v":1,"question":"","answerId":"a"}'), null);

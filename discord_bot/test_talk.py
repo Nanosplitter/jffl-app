@@ -48,6 +48,21 @@ class TalkTests(unittest.TestCase):
         huge = pack_messages([f"Chart: https://example.test/{'a' * 3000}"])
         self.assertEqual(huge, ["The chart is too large to link here. The answer above still stands."])
 
+    def test_live_sources_follow_the_answer(self):
+        parts = reply_parts({
+            "answer": "Arsenal are first.",
+            "webSources": [
+                {"title": "Premier League", "url": "https://example.test/premier"},
+                {"title": "Bad", "url": "javascript:alert(1)"},
+                {"title": "Premier [League]", "url": "https://example.test/premier"},
+            ],
+        })
+        self.assertEqual(parts[0], "Arsenal are first.")
+        self.assertIn("[Premier League](https://example.test/premier)", parts[1])
+        self.assertNotIn("javascript", parts[1])
+        self.assertEqual(parts[1].count("https://example.test/premier"), 1)
+        self.assertEqual(reply_parts({"answer": "Just the archive."}), ["Just the archive."])
+
     def test_a_follow_up_button_keeps_the_question(self):
         label, custom_id = follow_button("Who is second?")
         self.assertEqual(label, "Who is second?")

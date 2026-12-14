@@ -155,6 +155,11 @@ How it works:
   bench players are not in ESPN's saved lineups, so their slot is unknown. The page shows
   "This season as of ..." and rebuilds the tables when a snapshot updates; charts already on
   screen keep their rows.
+- A public fact that is not in the archive, such as the current Premier League table, uses
+  `web_search`. That tool makes a second Gemini request whose only tool is Google Search, then
+  returns a short passage and source links. JFFL scores, records, and standings still come only
+  from the archive tools. The page lists the links under the answer, and shows Google's search
+  suggestions when that grounded response includes them. At most two lookups run per answer.
 - Charts (`src/history/chartSpec.ts`, `chartBuild.ts`, `recipes.ts`, `src/AskCharts.tsx`) are
   typed specs (line, area, bar, stacked bar, scatter, heatmap, radar, boxplot, table, stat cards,
   rank over time), seven league recipes (rivalry matrix, season race, career timeline, trophy
@@ -183,8 +188,8 @@ How it works:
   shown as plain text with a note. A link whose charts use 2026 data also holds the snapshot
   time; the receiver's charts use their current snapshot and say the numbers may have changed.
   Cards in the answer travel as recipes too and always show the receiver's latest numbers.
-- Questions and tool results are sent to Google (Gemini) through Firebase, so the page tells
-  visitors not to include personal details.
+- Questions, tool results, and any live-lookup query are sent to Google (Gemini and Google Search)
+  through Firebase, so the page tells visitors not to include personal details.
 
 Local use (no Firebase project changes needed):
 
@@ -206,6 +211,7 @@ Configuration (all public client config; no secrets):
 | `VITE_ASK_MOCK` | dev only | Use the local assistant even when Firebase is configured. |
 | `VITE_APPCHECK_DEBUG_TOKEN` | dev only | Debug token registered in the console for local App Check. |
 | `ask_enabled` | Remote Config | Kill switch. `false` pauses the assistant without a deploy. |
+| `ask_web_search` | Remote Config | Live lookup. `false` removes `web_search` without a deploy. Default on. |
 | `ask_model` | Remote Config | Model name, default `gemini-3.8-flash`. |
 | `ask_thinking` | Remote Config | `minimal`, `low` (default), `medium`, `high`, or `default`. A Think harder retry uses `high` for that one answer. |
 | `ask_max_output_tokens` | Remote Config | Default 65536, the Gemini 3.x Flash maximum. The page clamps this between 512 and 65536. Thinking tokens count toward the same budget. |
@@ -226,6 +232,10 @@ requests around 60 a day, lower the per-user requests-per-minute quota from 100 
 budget alerts at $5 and $10. At the introductory $0.75 in / $3.75 out per million tokens (until the end
 of 2026; $1.50 / $7.50 after), an answer with a few tool steps is typically a fraction of a cent. Run
 the evaluation below to measure the real cost per question before widening access.
+Gemini 3 Google Search includes 5,000 free search queries a month, then $14 per 1,000, with a
+default cap of 1,500 a day. One `web_search` can run more than one billed query. Archive-only
+questions do not search. The eval script leaves `web_search` off so the golden questions stay on
+the archive tools. Set `ask_web_search` to `false` to stop live lookups immediately.
 
 Quality check (local, billable, never run in CI): `scripts/eval-ask.ts` sends about 19 golden
 questions (`src/history/askEval.ts`) to the Gemini API with your own key and compares answers with
@@ -251,7 +261,7 @@ These change the production Firebase project, so they are documented rather than
 3. Create a reCAPTCHA Enterprise key, register the web app in App Check, put the site key in
    `VITE_RECAPTCHA_SITE_KEY`, and register debug tokens for local testing. Enforce App Check for
    Firebase AI Logic only after confirming a real browser passes.
-4. Add the Remote Config parameters above (`ask_enabled` true, `ask_model`, `ask_thinking`).
+4. Add the Remote Config parameters above (`ask_enabled` true, `ask_web_search` true, `ask_model`, `ask_thinking`).
 5. Set the per-user quota and budget alerts described above.
 6. Run `scripts/eval-ask.ts`, review failures, then `npm run build` and `firebase deploy --only hosting`.
 7. To stop spending quickly: set `ask_enabled` to `false` in Remote Config, or disable the API.
@@ -454,7 +464,9 @@ that same message, so it stays with the thread. A chart
 is attached as an image. A seed or place number in front of a name is sent as a
 superscript digit. A thread under the
 reply holds suggested follow-ups as buttons, and a typed reply in that thread
-continues the conversation without another mention. Questions are sent to Gemini.
+continues the conversation without another mention. Questions are sent to Gemini. A question
+about a public fact outside the archive can use Google Search, and the reply lists those source
+links. Discord cannot show Google's search-suggestion widget.
 The bot stops answering for the day after 60 questions, and after 40 from one
 person. Thread history is kept in `discord_bot/threads.json`, which is gitignored.
 

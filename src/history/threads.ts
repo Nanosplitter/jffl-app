@@ -2,6 +2,7 @@ import { collection, doc, getDoc, getDocs, getFirestore, limit, onSnapshot, orde
 import { getFirebaseApp } from '../firebaseApp';
 import { fitHistory, type ModelContent } from './askAgent.ts';
 import { isCardSpec, type CardItem } from './askCards.ts';
+import { cleanSources, suggestionHtml } from './askSearch.ts';
 import type { ChartItem, ChatMessage } from './askStore.ts';
 import type { Source } from './askTools.ts';
 import { chatFromFrozen, type FrozenChart, type FrozenMessage, type FrozenShare } from './frozenShare.ts';
@@ -47,6 +48,8 @@ function chartRecord(message: ChatMessage, session: Session) {
 
 function messageRecord(message: ChatMessage, order: number, session: Session) {
   const cards = (message.cards ?? []).map(card => card.spec).filter(isCardSpec).slice(0, 4);
+  const webSources = cleanSources(message.webSources);
+  const searchSuggestions = suggestionHtml(message.searchSuggestions);
   return {
     role: message.role,
     text: message.text.slice(0, 400_000),
@@ -54,6 +57,8 @@ function messageRecord(message: ChatMessage, order: number, session: Session) {
     followUps: message.followUps.slice(0, 6),
     order,
     ...(cards.length ? { cards } : {}),
+    ...(webSources.length ? { webSources } : {}),
+    ...(searchSuggestions ? { searchSuggestions } : {}),
     ...(message.error ? { error: message.error.slice(0, 500) } : {}),
   };
 }
@@ -80,6 +85,8 @@ function asMessage(id: string, value: unknown): { message: ChatMessage & { order
   const packed = Array.isArray(raw.charts) ? raw.charts.flatMap(chart => { const item = asChart(chart); return item ? [item] : []; }) : [];
   const cards = Array.isArray(raw.cards) ? raw.cards.filter(isCardSpec).slice(0, 4).map((spec, index): CardItem => ({ id: `${id}-card-${index}`, spec })) : [];
   const followUps = Array.isArray(raw.followUps) ? raw.followUps.filter((item): item is string => typeof item === 'string').slice(0, 6) : [];
+  const webSources = cleanSources((raw as { webSources?: unknown }).webSources);
+  const searchSuggestions = suggestionHtml((raw as { searchSuggestions?: unknown }).searchSuggestions);
   return {
     message: {
       id,
@@ -88,6 +95,8 @@ function asMessage(id: string, value: unknown): { message: ChatMessage & { order
       charts: packed.map(item => item.chart),
       ...(cards.length ? { cards } : {}),
       followUps,
+      ...(webSources.length ? { webSources } : {}),
+      ...(searchSuggestions ? { searchSuggestions } : {}),
       ...(typeof raw.error === 'string' ? { error: raw.error } : {}),
       order: typeof raw.order === 'number' ? raw.order : 0,
     },
@@ -173,6 +182,7 @@ function shareMessageRecord(message: FrozenMessage) {
     charts: message.charts.slice(0, 8),
     order: message.order,
     ...(message.cards.length ? { cards: message.cards } : {}),
+    ...(message.webSources?.length ? { webSources: cleanSources(message.webSources) } : {}),
   };
 }
 
@@ -218,6 +228,7 @@ export async function loadShare(shareId: string): Promise<(FrozenShare & { owner
       text: parsed.message.text,
       charts,
       cards: parsed.message.cards?.map(card => card.spec) ?? [],
+      ...(parsed.message.webSources?.length ? { webSources: parsed.message.webSources } : {}),
       order: parsed.message.order,
     }];
   }).sort((a, b) => a.order - b.order);

@@ -8,7 +8,8 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { INCOMPLETE_NOTICE, STEP_LIMIT_NOTICE, fitHistory, runAgent, splitFollowUps, trimHistory, turnCount, type AgentResult, type ModelContent, type ModelLike, type ModelResponse } from '../src/history/askAgent.ts';
-import { buildSystemPrompt, TOOL_DECLARATIONS, type LivePromptInfo } from '../src/history/askDeclarations.ts';
+import { buildSystemPrompt, declarationsFor, type LivePromptInfo } from '../src/history/askDeclarations.ts';
+import { readGrounding, SEARCH_SYSTEM, type WebLookup, type WebSource } from '../src/history/askSearch.ts';
 import { describeCard } from '../src/history/askCards.ts';
 import { createSession, restoreSources, type Session } from '../src/history/askRuntime.ts';
 import { resolveChart } from '../src/history/chartBuild.ts';
@@ -34,6 +35,7 @@ export interface DiscordTurn {
   charts: DiscordChart[];
   contents: ModelContent[];
   sources: Array<{ id: string; source: Source }>;
+  webSources: WebSource[];
   turns: number;
   notice: string | null;
 }
@@ -118,6 +120,7 @@ export async function presentTurn(options: {
     return [{ facts: discordCard(described.facts), url: `${origin}${path}` }];
   });
   const charts: DiscordChart[] = [];
+  const webSources = options.result.webSources;
   const color = createColorMap(() => DARK_THEME.palette);
   for (const chart of options.result.charts) {
     try {
@@ -138,6 +141,7 @@ export async function presentTurn(options: {
   return {
     answer, followUps: split.followUps, cards, charts, contents,
     sources: [...options.session.sources].map(([id, source]) => ({ id, source })),
+    webSources,
     turns: turnCount(contents), notice,
   };
 }
@@ -262,7 +266,7 @@ function restModel(system: string, apiKey: string): ModelLike {
       const url = `${process.env.GEMINI_API_BASE ?? 'https://generativelanguage.googleapis.com'}/v1beta/models/${encodeURIComponent(MODEL)}:streamGenerateContent?alt=sse`;
       const body = {
         systemInstruction: { parts: [{ text: system }] },
-        tools: [{ functionDeclarations: TOOL_DECLARATIONS }],
+        tools: [{ functionDeclarations: declarationsFor(true) }],
         contents: request.contents,
         generationConfig: { maxOutputTokens: 32768, thinkingConfig: { thinkingLevel: 'low' } },
       };
@@ -319,6 +323,25 @@ function restModel(system: string, apiKey: string): ModelLike {
   };
 }
 
+async function restSearch(query: string, apiKey: string, signal?: AbortSignal): Promise<WebLookup> {
+  const url = `${process.env.GEMINI_API_BASE ?? 'https://generativelanguage.googleapis.com'}/v1beta/models/${encodeURIComponent(MODEL)}:generateContent`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: SEARCH_SYSTEM }] },
+      tools: [{ googleSearch: {} }],
+      contents: [{ role: 'user', parts: [{ text: query }] }],
+      generationConfig: { maxOutputTokens: 2048 },
+    }),
+    signal,
+  });
+  if (!response.ok) throw new Error(`Gemini returned ${response.status}`);
+  const lookup = readGrounding(await response.json());
+  if (!lookup.text.trim()) throw new Error('empty');
+  return lookup;
+}
+
 function asContents(value: unknown): ModelContent[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is ModelContent => typeof item === 'object' && item !== null && typeof (item as ModelContent).role === 'string' && Array.isArray((item as ModelContent).parts));
@@ -353,7 +376,11 @@ async function main() {
   const info: LivePromptInfo | null = live && { season: live.season, week: live.week, asOf: live.asOf, players: live.players.length > 0 };
   let result: AgentResult;
   try {
-    result = await runAgent({ model: restModel(discordPrompt(buildSystemPrompt(session.managers, info)), key), session, contents, message: question });
+    result = await runAgent({
+      model: restModel(discordPrompt(buildSystemPrompt(session.managers, info, { web: true })), key),
+      session, contents, message: question,
+      search: (query, signal) => restSearch(query, key, signal),
+    });
   } catch (error) {
     fail('failed', error instanceof Error ? error.message : 'The answer failed.');
   }

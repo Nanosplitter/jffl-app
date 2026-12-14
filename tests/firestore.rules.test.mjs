@@ -96,6 +96,11 @@ test('a visitor can read and write only their own profile and chats', async () =
   await assertFails(setDoc(doc(owner, 'users', 'other'), profile));
   await assertSucceeds(setDoc(doc(owner, 'users', 'owner', 'threads', 't1'), thread));
   await assertSucceeds(setDoc(doc(owner, 'users', 'owner', 'threads', 't1', 'messages', 'm1'), message));
+  await assertSucceeds(setDoc(doc(owner, 'users', 'owner', 'threads', 't1', 'messages', 'm-web'), {
+    ...message, role: 'assistant', text: 'Arsenal are first.', order: 1,
+    webSources: [{ title: 'Premier League', url: 'https://example.test/premier' }],
+    searchSuggestions: '<div>suggestions</div>',
+  }));
   await assertSucceeds(setDoc(doc(owner, 'users', 'owner', 'threads', 't1', 'state', 'transcript'), { contents: [], sources: [] }));
   await assertSucceeds(getDocs(collection(owner, 'users', 'owner', 'threads')));
   await assertFails(getDoc(doc(other, 'users', 'owner', 'threads', 't1')));
@@ -112,6 +117,10 @@ test('a shared chat is readable by id and stays frozen', async () => {
   await assertFails(setDoc(doc(owner, 'shares', 'missing', 'messages', 'm1'), { role: 'user', text: 'Hi', charts: [], order: 0 }));
   await assertSucceeds(setDoc(doc(owner, 'shares', 's1'), share));
   await assertSucceeds(setDoc(doc(owner, 'shares', 's1', 'messages', 'm1'), { role: 'assistant', text: 'Jason.', charts: [], order: 1 }));
+  await assertSucceeds(setDoc(doc(owner, 'shares', 's1', 'messages', 'm-web'), {
+    role: 'assistant', text: 'Arsenal are first.', charts: [], order: 2,
+    webSources: [{ title: 'Premier League', url: 'https://example.test/premier' }],
+  }));
   await assertSucceeds(getDoc(doc(anon, 'shares', 's1')));
   await assertSucceeds(getDocs(collection(anon, 'shares', 's1', 'messages')));
   await assertFails(getDocs(collection(anon, 'shares')));

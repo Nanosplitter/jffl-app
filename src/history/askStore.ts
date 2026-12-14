@@ -1,5 +1,6 @@
 import type { ModelContent } from './askAgent.ts';
 import { isCardItem, type CardItem } from './askCards.ts';
+import { cleanSources, suggestionHtml, type WebSource } from './askSearch.ts';
 import type { Controls, Source } from './askTools.ts';
 import type { ChartSpec } from './chartSpec.ts';
 
@@ -11,6 +12,8 @@ export interface ChatMessage {
   charts: ChartItem[];
   cards?: CardItem[];
   followUps: string[];
+  webSources?: WebSource[];
+  searchSuggestions?: string;
   error?: string;
 }
 export interface Stored {
@@ -55,7 +58,17 @@ export function deserialize(raw: string | null): Stored | null {
     if (!value || value.v !== 1 || !Array.isArray(value.messages) || !Array.isArray(value.contents) || !Array.isArray(value.sources)) return null;
     const messages = value.messages.filter((message): message is ChatMessage => !!message && (message.role === 'user' || message.role === 'assistant')
       && typeof message.text === 'string' && Array.isArray(message.charts) && Array.isArray(message.followUps))
-      .map(message => (message.cards === undefined ? message : { ...message, cards: Array.isArray(message.cards) ? message.cards.filter(isCardItem).slice(0, 4) : [] }));
+      .map(message => {
+        const webSources = cleanSources(message.webSources);
+        const searchSuggestions = suggestionHtml(message.searchSuggestions);
+        const { webSources: _web, searchSuggestions: _html, ...rest } = message;
+        return {
+          ...rest,
+          ...(message.cards === undefined ? {} : { cards: Array.isArray(message.cards) ? message.cards.filter(isCardItem).slice(0, 4) : [] }),
+          ...(webSources.length ? { webSources } : {}),
+          ...(searchSuggestions ? { searchSuggestions } : {}),
+        };
+      });
     return { v: 1, messages, contents: value.contents as ModelContent[], sources: value.sources };
   } catch {
     return null;

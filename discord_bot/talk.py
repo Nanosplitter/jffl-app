@@ -51,9 +51,33 @@ def thread_name(question: str) -> str:
     return (cleaned[:100].strip() or "JAI")
 
 
+def web_source_block(payload: dict) -> str:
+    """Titles and links from a live lookup. Discord cannot render Google's suggestion HTML."""
+    lines: list[str] = []
+    seen: set[str] = set()
+    for item in payload.get("webSources") or []:
+        if not isinstance(item, dict):
+            continue
+        url = str(item.get("url") or "").strip()
+        if not url.startswith(("http://", "https://")) or url in seen:
+            continue
+        seen.add(url)
+        title = " ".join(str(item.get("title") or "").split()).replace("[", "").replace("]", "")[:120] or url
+        lines.append(f"- [{title}]({url})")
+        if len(lines) == 8:
+            break
+    if not lines:
+        return ""
+    return "Sources\n" + "\n".join(lines)
+
+
 def reply_parts(payload: dict) -> list[str]:
     answer = str(payload.get("answer") or "").strip()
-    return [answer] if answer else []
+    parts = [answer] if answer else []
+    sources = web_source_block(payload)
+    if sources:
+        parts.append(sources)
+    return parts
 
 
 def card_urls(payload: dict) -> list[str]:

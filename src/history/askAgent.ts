@@ -1,7 +1,8 @@
 import { MAX_CARDS, type CardItem } from './askCards.ts';
-import { executeTool, type Session } from './askRuntime.ts';
+import { executeTool, type Session, type ToolRun } from './askRuntime.ts';
 import type { Dataset } from './askTools.ts';
 import type { ChartSpec } from './chartSpec.ts';
+import { cleanSources, LIVE_NOTE, MAX_STORED_SOURCES, MAX_WEB_SEARCHES, SEARCH_EMPTY, SEARCH_FAILED, SEARCH_LIMIT, SEARCH_NOTE, SEARCH_UNAVAILABLE, suggestionHtml, type WebLookup, type WebSource } from './askSearch.ts';
 
 /** The slice of the Firebase AI Logic model that the loop needs, so tests can supply a fake. */
 export interface ModelContent { role: string; parts: unknown[] }
@@ -32,6 +33,8 @@ export interface AgentOptions {
   signal?: AbortSignal;
   maxSteps?: number;
   maxCharts?: number;
+  /** A separate Google Search call. Absent when live lookup is switched off. */
+  search?: (query: string, signal?: AbortSignal) => Promise<WebLookup>;
 }
 
 export interface AgentResult {
@@ -39,6 +42,8 @@ export interface AgentResult {
   charts: Array<{ id: string; spec: ChartSpec; warnings: string[] }>;
   cards: CardItem[];
   datasets: Dataset[];
+  webSources: WebSource[];
+  suggestionsHtml?: string;
   steps: number;
   hitLimit: boolean;
 }
@@ -76,6 +81,9 @@ export async function runAgent(options: AgentOptions): Promise<AgentResult> {
   const charts: AgentResult['charts'] = [];
   const cards: CardItem[] = [];
   const datasets: Dataset[] = [];
+  const webSources: WebSource[] = [];
+  let suggestionsHtml: string | undefined;
+  let searches = 0;
   let lastText = '';
   let chartCount = 0;
   contents.push({ role: 'user', parts: [{ text: message }] });
@@ -101,12 +109,24 @@ export async function runAgent(options: AgentOptions): Promise<AgentResult> {
       if (stepText.trim()) lastText = stepText;
       if (!calls.length) {
         if (!parts.length) contents.push({ role: 'model', parts: [{ text: lastText || 'I could not produce an answer.' }] });
-        return { text: lastText, charts, cards, datasets, steps: step, hitLimit: false };
+        return { text: lastText, charts, cards, datasets, webSources, ...(suggestionsHtml ? { suggestionsHtml } : {}), steps: step, hitLimit: false };
       }
       const replies: unknown[] = [];
       for (const call of calls) {
         let run;
-        if (call.name === 'render_chart' && chartCount >= maxCharts) {
+        if (call.name === 'web_search') {
+          const looked = await lookupWeb(options.search, call.args, signal, searches);
+          searches = looked.searches;
+          run = looked.run;
+          for (const source of looked.sources) {
+            if (webSources.length >= MAX_STORED_SOURCES || webSources.some(item => item.url === source.url)) continue;
+            webSources.push(source);
+          }
+          const nextSuggestions = suggestionHtml(looked.suggestionsHtml);
+          if (nextSuggestions && !suggestionsHtml?.includes(nextSuggestions)) {
+            suggestionsHtml = suggestionHtml(suggestionsHtml ? `${suggestionsHtml}\n${nextSuggestions}` : nextSuggestions) ?? suggestionsHtml;
+          }
+        } else if (call.name === 'render_chart' && chartCount >= maxCharts) {
           run = { note: 'Drawing a chart', response: { ok: false, error: `Only ${maxCharts} charts are allowed per answer. Answer in text.` } } as ReturnType<typeof executeTool>;
         } else if (call.name === 'show_card' && cards.length >= MAX_CARDS) {
           run = { note: 'Adding a card', response: { ok: false, error: `Only ${MAX_CARDS} cards are allowed per answer. Answer in text.` } } as ReturnType<typeof executeTool>;
@@ -132,10 +152,35 @@ export async function runAgent(options: AgentOptions): Promise<AgentResult> {
     }
     // Ran out of steps: close the turn so the history stays valid for the next question.
     contents.push({ role: 'model', parts: [{ text: lastText || STEP_LIMIT_NOTICE }] });
-    return { text: lastText, charts, cards, datasets, steps: maxSteps, hitLimit: true };
+    return { text: lastText, charts, cards, datasets, webSources, ...(suggestionsHtml ? { suggestionsHtml } : {}), steps: maxSteps, hitLimit: true };
   } catch (error) {
     contents.length = checkpoint;
     throw error;
+  }
+}
+
+async function lookupWeb(search: AgentOptions['search'], rawArgs: unknown, signal: AbortSignal | undefined, searches: number): Promise<{ searches: number; run: ToolRun; sources: WebSource[]; suggestionsHtml?: string }> {
+  const rawQuery = asObject(rawArgs).query;
+  const query = typeof rawQuery === 'string' ? rawQuery.trim().slice(0, 300) : '';
+  const fail = (error: string): ToolRun => ({ note: LIVE_NOTE, response: { ok: false, error } });
+  if (!search) return { searches, run: fail(SEARCH_UNAVAILABLE), sources: [] };
+  if (!query) return { searches, run: fail('Say what to look up.'), sources: [] };
+  if (searches >= MAX_WEB_SEARCHES) return { searches, run: fail(SEARCH_LIMIT), sources: [] };
+  try {
+    if (signal?.aborted) throw new AgentAborted();
+    const lookup = await search(query, signal);
+    if (signal?.aborted) throw new AgentAborted();
+    const sources = cleanSources(lookup.sources);
+    if (!lookup.text.trim()) return { searches: searches + 1, run: fail(SEARCH_EMPTY), sources: [] };
+    return {
+      searches: searches + 1,
+      sources: sources.slice(0, 8),
+      suggestionsHtml: lookup.suggestionsHtml,
+      run: { note: LIVE_NOTE, response: { ok: true, passage: lookup.text.trim(), sources: sources.slice(0, 8), note: SEARCH_NOTE } },
+    };
+  } catch (error) {
+    if (error instanceof AgentAborted || signal?.aborted) throw error instanceof AgentAborted ? error : new AgentAborted();
+    return { searches: searches + 1, run: fail(SEARCH_FAILED), sources: [] };
   }
 }
 

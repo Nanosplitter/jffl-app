@@ -1,4 +1,5 @@
 import { isCardSpec, type CardSpec } from './askCards.ts';
+import { cleanSources, type WebSource } from './askSearch.ts';
 import type { ChatMessage } from './askStore.ts';
 import { archiveStamp, packChart, usesLiveData, type SharedChart } from './share.ts';
 import type { Session } from './askRuntime.ts';
@@ -20,6 +21,7 @@ export interface FrozenMessage {
   text: string;
   charts: FrozenChart[];
   cards: CardSpec[];
+  webSources?: WebSource[];
   order: number;
 }
 
@@ -64,14 +66,18 @@ export function freezeMessages(messages: ChatMessage[], session: Session, kind: 
     title: shareTitle(first),
     archive: archiveStamp(archive),
     ...(live && (hasCards || usesLiveData(session, specs)) ? { liveAsOf: live } : {}),
-    messages: messages.map((message, order) => ({
-      id: message.id,
-      role: message.role,
-      text: message.text,
-      charts: message.role === 'assistant' ? packCharts(message, session) : [],
-      cards: (message.cards ?? []).map(card => card.spec).filter(isCardSpec).slice(0, 4),
-      order,
-    })),
+    messages: messages.map((message, order) => {
+      const webSources = cleanSources(message.webSources);
+      return {
+        id: message.id,
+        role: message.role,
+        text: message.text,
+        charts: message.role === 'assistant' ? packCharts(message, session) : [],
+        cards: (message.cards ?? []).map(card => card.spec).filter(isCardSpec).slice(0, 4),
+        ...(webSources.length ? { webSources } : {}),
+        order,
+      };
+    }),
   };
 }
 
@@ -93,6 +99,7 @@ export function chatFromFrozen(frozen: FrozenShare): { messages: ChatMessage[]; 
       ...(chart.controls ? { controls: chart.controls } : {}),
     })),
     ...(message.cards.length ? { cards: message.cards.map((spec, index) => ({ id: `${message.id}-card-${index}`, spec })) } : {}),
+    ...(message.webSources?.length ? { webSources: cleanSources(message.webSources) } : {}),
     followUps: [],
   }));
   const contents = frozen.messages

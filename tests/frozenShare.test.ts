@@ -35,11 +35,14 @@ test('a frozen thread uses the first question as its title', () => {
   const session = createSession(archive);
   const messages: ChatMessage[] = [
     { id: 'u1', role: 'user', text: 'Who has the most titles?', charts: [], followUps: [] },
-    { id: 'a1', role: 'assistant', text: 'Jason.', charts: [], followUps: [] },
+    { id: 'a1', role: 'assistant', text: 'Jason.', charts: [], followUps: [], webSources: [{ title: 'Premier League', url: 'https://example.test/premier' }], searchSuggestions: '<div>Search</div>' },
   ];
   const frozen = freezeMessages(messages, session, 'thread');
   assert.equal(frozen.kind, 'thread');
   assert.equal(frozen.title, 'Who has the most titles?');
+  assert.deepEqual(frozen.messages[1].webSources, [{ title: 'Premier League', url: 'https://example.test/premier' }]);
+  assert.equal(JSON.stringify(frozen).includes('searchSuggestions'), false);
+  assert.deepEqual(chatFromFrozen(frozen).messages[1].webSources, frozen.messages[1].webSources);
   assert.equal(shareTitle(`  ${'x'.repeat(200)}  `).length, 120);
   assert.equal(shareTitle('   '), 'Chat');
 });
