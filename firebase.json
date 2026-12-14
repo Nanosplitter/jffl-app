@@ -18,7 +18,7 @@
       {"source":"/archive/ask/t/**","function":{"functionId":"socialPage","region":"us-east1"}},
       {"source":"/archive/managers/**","function":{"functionId":"socialPage","region":"us-east1"}},
       {"source":"/archive/rivals/**","function":{"functionId":"socialPage","region":"us-east1"}},
-      {"source":"**","destination":"/index.html"}
+      {"regex":"^/(?:[^a]|a[^s]|as[^s]|ass[^e]|asse[^t]|asset[^s]|assets[^/]|a$|as$|ass$|asse$|asset$|assets$|$).*","destination":"/index.html"}
     ],
     "headers": [
       {"source":"**","headers":[{"key":"Cache-Control","value":"no-cache"},{"key":"X-Content-Type-Options","value":"nosniff"},{"key":"Referrer-Policy","value":"strict-origin-when-cross-origin"}]},

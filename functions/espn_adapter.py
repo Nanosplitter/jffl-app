@@ -12,6 +12,8 @@ from espn_api.football.player import Player
 from espn_api.football.constant import PLAYER_STATS_MAP, POSITION_MAP, PRO_TEAM_MAP
 from espn_api.requests.espn_requests import EspnFantasyRequests
 
+from roster_weeks import split_roster
+
 from league_config import LEAGUES, SEASON
 
 # Raw stat IDs avoid collisions in the library's labels (e.g. yards vs yards/game).
@@ -330,10 +332,33 @@ def validate_snapshot(summary, roster):
     if any(side is not None and side not in ids for m in summary["matchups"]
            for side in (m["homeTeamId"], m["awayTeamId"])):
         raise ValueError("Unknown matchup team")
-    for snapshot in (summary, roster):
-        encoded = json.dumps(snapshot, allow_nan=False).encode()
-        if len(encoded) > 700_000:
-            raise ValueError("Snapshot exceeds conservative Firestore document limit")
+    main, weeks = split_roster(roster)
+    for snapshot in (summary, main, *weeks.values()):
+        json.dumps(snapshot, allow_nan=False)
+        size = firestore_size(snapshot) + 32
+        if size > DOCUMENT_LIMIT:
+            raise ValueError(f"Snapshot is {size} bytes, over the {DOCUMENT_LIMIT} byte Firestore document limit")
+        if size > DOCUMENT_WARNING:
+            logging.warning("JFFL %s snapshot is %s bytes, %s%% of the Firestore document limit",
+                            summary.get("slug"), size, round(100 * size / DOCUMENT_LIMIT))
+
+
+# Firestore rejects documents over 1 MiB (1,048,576 bytes) of stored size. Keep room for the name and indexes.
+DOCUMENT_LIMIT = 1_000_000
+DOCUMENT_WARNING = 850_000
+
+
+def firestore_size(value):
+    """Stored size by Firestore's rules: strings and names count their bytes plus one, numbers and times eight."""
+    if isinstance(value, dict):
+        return sum(len(str(key).encode()) + 1 + firestore_size(item) for key, item in value.items())
+    if isinstance(value, (list, tuple)):
+        return sum(firestore_size(item) for item in value)
+    if isinstance(value, str):
+        return len(value.encode()) + 1
+    if value is None or isinstance(value, bool):
+        return 1
+    return 8
 
 
 def weekly_matchups(boundary, current_week):

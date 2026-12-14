@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { handleGallery, handleImage, handlePage, type SocialStore } from '../functions-social/src/http.ts';
 import type { LeagueRosterSnapshot, LeagueSlug, LeagueSummary } from '../src/types.ts';
+import { joinRosterWeeks, rosterWeekId, rosterWeeks, ROSTER_WEEKS, type StoredRoster } from '../src/rosterWeeks.ts';
 
 const port = Number(process.env.SOCIAL_PORT || 4177);
 const snapshot = await loadSnapshot();
@@ -108,8 +109,11 @@ async function publicWeeks(slug: string) {
 
 async function publicLineups(slug: string) {
   if (!['premier', 'championship', 'league-one'].includes(slug)) return null;
-  const doc = await publicDocument(`publicRosters/${slug}`) as { weeklyLineups?: unknown } | null;
-  return Array.isArray(doc?.weeklyLineups) ? doc.weeklyLineups : null;
+  const main = await publicDocument(`publicRosters/${slug}`) as StoredRoster | null;
+  if (!main) return null;
+  const weeks = rosterWeeks(main);
+  const doc = weeks.length ? joinRosterWeeks(main, await Promise.all(weeks.map(week => publicDocument(`${ROSTER_WEEKS}/${rosterWeekId(main.season!, slug, week)}`)))) : main;
+  return Array.isArray(doc.weeklyLineups) ? doc.weeklyLineups : null;
 }
 
 async function publicLiveWeek(season: number, week: number) {

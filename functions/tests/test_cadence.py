@@ -280,3 +280,17 @@ def test_matchup_periods_and_the_live_fetch_stay_on_one_week(monkeypatch):
     assert calls == [(6, 6)]
     assert view["matchups"][0]["homeScore"] == 2
     assert view["matchups"][0]["awayScore"] is None
+
+
+def test_failed_live_tick_marks_the_league_delayed_and_keeps_its_last_snapshot():
+    store = Store()
+    store.publish("premier", _summary(), _roster())
+
+    def live_fetch(slug, week, period):
+        raise ValueError("Snapshot is 1200000 bytes, over the limit")
+
+    assert sync_live(store, live_fetch, lambda week: {}, T0, {})["premier"] == "error"
+    summary, roster = store.snapshots["premier"]
+    assert summary["refreshStatus"] == "error" and roster["refreshStatus"] == "error"
+    assert summary["updatedAt"] == _summary()["updatedAt"]
+    assert roster["weeklyLineups"] == _roster()["weeklyLineups"]

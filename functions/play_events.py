@@ -5,6 +5,8 @@ ESPN fantasy player ids are the same as its athlete ids, so a play is matched to
 starter by id, and to a D/ST by the defending team. Points for each play come from
 the replay scoring, the change in that player's running total across the play.
 """
+from concurrent.futures import ThreadPoolExecutor
+
 import requests
 
 from score_replay import _defense_for, _held, _roles, _team, _unix, counted_yards, score_plays
@@ -12,6 +14,7 @@ from score_replay import _defense_for, _held, _roles, _team, _unix, counted_yard
 PLAYS_URL = "https://sports.core.api.espn.com/v2/sports/football/leagues/nfl/events/{id}/competitions/{id}/plays"
 BIG_GAIN = 25
 CAP = 400
+FETCH_WORKERS = 8
 
 OFFENSE_ROLES = ("passer", "receiver", "rusher", "scorer", "kicker", "returner", "fumbler", "patScorer", "patPasser")
 
@@ -181,11 +184,25 @@ def collect_events(previous, games, roster, plays_for, cache):
         targets[event_id] = game
     if not targets:
         return None
+    missing = [event_id for event_id in targets if event_id not in cache]
+    fetched = {}
+    if missing:
+        # Download every game at once. One at a time ran past the refresh time limit on busy Sundays.
+        def read(event_id):
+            try:
+                return plays_for(event_id)
+            except Exception:
+                return None
+
+        with ThreadPoolExecutor(max_workers=min(FETCH_WORKERS, len(missing))) as pool:
+            fetched = dict(zip(missing, pool.map(read, missing)))
     fresh = {}
     for event_id, game in targets.items():
         if event_id not in cache:
             try:
-                plays = plays_for(event_id)
+                plays = fetched.get(event_id)
+                if plays is None:
+                    raise ValueError("Play-by-play unavailable")
                 teams = game.get("teamIds") if isinstance(game.get("teamIds"), dict) else {}
                 cache[event_id] = game_plays(plays, teams, game.get("kickoff"), game.get("homeId"), game.get("awayId"))
             except Exception:

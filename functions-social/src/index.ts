@@ -2,6 +2,7 @@ import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { onRequest, type Request } from 'firebase-functions/v2/https';
 import { answerExcerpt } from '../../src/socialPreview.ts';
+import { joinRosterWeeks, rosterWeekId, rosterWeeks, ROSTER_WEEKS, type StoredRoster } from '../../src/rosterWeeks.ts';
 import { handleGallery, handleImage, handlePage, type SocialStore } from './http.ts';
 
 if (!getApps().length) initializeApp();
@@ -19,7 +20,11 @@ function store(): SocialStore {
     async roster(slug) {
       if (!leagues.has(slug)) return null;
       const snapshot = await db.collection('publicRosters').doc(slug).get();
-      return snapshot.exists ? snapshot.data() ?? null : null;
+      if (!snapshot.exists) return null;
+      const main = snapshot.data() as StoredRoster;
+      const weeks = rosterWeeks(main);
+      const docs = weeks.length ? await db.getAll(...weeks.map(week => db.collection(ROSTER_WEEKS).doc(rosterWeekId(main.season!, slug, week)))) : [];
+      return joinRosterWeeks(main, docs.map(item => item.exists ? item.data() : null));
     },
     async share(id) {
       if (!/^[A-Za-z0-9]{10,128}$/.test(id)) return null;
