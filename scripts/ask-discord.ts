@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { INCOMPLETE_NOTICE, STEP_LIMIT_NOTICE, fitHistory, runAgent, splitFollowUps, trimHistory, turnCount, type AgentResult, type ModelContent, type ModelLike, type ModelResponse } from '../src/history/askAgent.ts';
 import { buildSystemPrompt, declarationsFor, type LivePromptInfo } from '../src/history/askDeclarations.ts';
-import { readGrounding, SEARCH_SYSTEM, type WebLookup, type WebSource } from '../src/history/askSearch.ts';
+import { readGrounding, SEARCH_MAX_OUTPUT_TOKENS, SEARCH_SYSTEM, type WebLookup, type WebSource } from '../src/history/askSearch.ts';
 import { describeCard } from '../src/history/askCards.ts';
 import { createSession, restoreSources, type Session } from '../src/history/askRuntime.ts';
 import { resolveChart } from '../src/history/chartBuild.ts';
@@ -332,7 +332,7 @@ async function restSearch(query: string, apiKey: string, signal?: AbortSignal): 
       systemInstruction: { parts: [{ text: SEARCH_SYSTEM }] },
       tools: [{ googleSearch: {} }],
       contents: [{ role: 'user', parts: [{ text: query }] }],
-      generationConfig: { maxOutputTokens: 2048 },
+      generationConfig: { maxOutputTokens: SEARCH_MAX_OUTPUT_TOKENS, thinkingConfig: { thinkingLevel: 'minimal' } },
     }),
     signal,
   });

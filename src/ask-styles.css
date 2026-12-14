@@ -220,7 +220,8 @@ html:has(.ask-page) { scroll-padding-bottom: 200px; }
 .ask-sources-label { margin: 0 0 4px; font-size: .68rem; letter-spacing: .04em; text-transform: uppercase; }
 .ask-sources ul { margin: 0; padding-left: 1.1rem; }
 .ask-sources a { color: inherit; }
-.ask-search-suggestions { display: block; width: 100%; height: 80px; margin-top: 8px; border: 0; background: transparent; }
+.ask-search-suggestions { display: block; width: 100%; height: 36px; margin-top: 8px; border: 0; background: transparent; color-scheme: light; }
+:root[data-theme=dark] .ask-search-suggestions { color-scheme: dark; }
 .ask-keep { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
 .ask-keep p { margin: 0; }
 @media (max-width: 720px) {

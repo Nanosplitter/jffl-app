@@ -11,7 +11,7 @@ import type { SummaryMap } from './competitions';
 import { aiConfigured } from './firebaseApp';
 import { parseAnswer, type Inline } from './history/answerText.ts';
 import { AgentAborted, fitHistory, isRetryableNotice, MAX_HARD_STEPS, retryNotice, rewindLastTurn, runAgent, splitFollowUps, trimHistory, turnCount, type ModelContent } from './history/askAgent.ts';
-import type { WebSource } from './history/askSearch.ts';
+import { suggestionDocument, type WebSource } from './history/askSearch.ts';
 import { describeCard, managerLinks, nameMatcher, splitNames, type CardItem } from './history/askCards.ts';
 import type { LivePromptInfo } from './history/askDeclarations.ts';
 import { checkLimits, DAILY_KEY, friendlyError, MAX_INPUT_CHARS, readDaily } from './history/askGuards.ts';
@@ -68,11 +68,43 @@ function Answer({ text, links }: { text: string; links?: Map<string, string> }) 
     : <ul key={index}>{block.items.map((item, position) => <li key={position}>{inline(item)}</li>)}</ul>)}</div>;
 }
 
+function flatOver(top: string, bottom: string): string | undefined {
+  const read = (value: string) => {
+    const match = value.match(/rgba?\(([^)]+)\)/);
+    if (!match) return undefined;
+    const parts = match[1].split(',').map(part => Number(part.trim()));
+    if (parts.length < 3 || parts.slice(0, 3).some(part => Number.isNaN(part))) return undefined;
+    return { r: parts[0], g: parts[1], b: parts[2], a: parts.length > 3 && !Number.isNaN(parts[3]) ? parts[3] : 1 };
+  };
+  const over = read(top);
+  const under = read(bottom);
+  if (!over) return undefined;
+  if (!under || over.a >= 0.99) return `rgb(${Math.round(over.r)}, ${Math.round(over.g)}, ${Math.round(over.b)})`;
+  const mix = (front: number, back: number) => Math.round(over.a * front + (1 - over.a) * back);
+  return `rgb(${mix(over.r, under.r)}, ${mix(over.g, under.g)}, ${mix(over.b, under.b)})`;
+}
+
+function SearchSuggestions({ html }: { html: string }) {
+  const dark = useDarkMode();
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [ground, setGround] = useState(dark ? '#161717' : '#ffffff');
+  useEffect(() => {
+    const card = frame.current?.closest('.ask-msg, .ask-empty-state');
+    const paint = flatOver(card ? getComputedStyle(card).backgroundColor : '', getComputedStyle(document.body).backgroundColor);
+    if (paint) setGround(paint);
+  }, [dark]);
+  const fit = () => {
+    const height = frame.current?.contentDocument?.body?.scrollHeight;
+    if (frame.current && height) frame.current.style.height = `${height}px`;
+  };
+  return <iframe ref={frame} className="ask-search-suggestions" sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" title="Google Search suggestions" srcDoc={suggestionDocument(html, dark, ground)} style={{ background: ground }} onLoad={fit} />;
+}
+
 function WebSources({ sources, suggestionsHtml }: { sources?: WebSource[]; suggestionsHtml?: string }) {
   if (!sources?.length && !suggestionsHtml) return null;
   return <div className="ask-sources">
     {sources?.length ? <><p className="ask-sources-label">Sources</p><ul>{sources.map(source => <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.title}</a></li>)}</ul></> : null}
-    {suggestionsHtml ? <iframe className="ask-search-suggestions" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" title="Google Search suggestions" srcDoc={suggestionsHtml} /> : null}
+    {suggestionsHtml ? <SearchSuggestions html={suggestionsHtml} /> : null}
   </div>;
 }
 
