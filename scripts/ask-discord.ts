@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { INCOMPLETE_NOTICE, STEP_LIMIT_NOTICE, fitHistory, runAgent, splitFollowUps, trimHistory, turnCount, type AgentResult, type ModelContent, type ModelLike, type ModelResponse } from '../src/history/askAgent.ts';
 import { buildSystemPrompt, declarationsFor, type LivePromptInfo } from '../src/history/askDeclarations.ts';
-import { readGrounding, SEARCH_MAX_OUTPUT_TOKENS, SEARCH_SYSTEM, type WebLookup, type WebSource } from '../src/history/askSearch.ts';
+import { readGrounding, SEARCH_MAX_OUTPUT_TOKENS, searchSystem, type WebLookup, type WebSource } from '../src/history/askSearch.ts';
 import { describeCard } from '../src/history/askCards.ts';
 import { createSession, restoreSources, type Session } from '../src/history/askRuntime.ts';
 import { resolveChart } from '../src/history/chartBuild.ts';
@@ -329,7 +329,7 @@ async function restSearch(query: string, apiKey: string, signal?: AbortSignal): 
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': apiKey },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: SEARCH_SYSTEM }] },
+      systemInstruction: { parts: [{ text: searchSystem() }] },
       tools: [{ googleSearch: {} }],
       contents: [{ role: 'user', parts: [{ text: query }] }],
       generationConfig: { maxOutputTokens: SEARCH_MAX_OUTPUT_TOKENS },

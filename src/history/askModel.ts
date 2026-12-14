@@ -4,7 +4,7 @@ import { fetchAndActivate, getRemoteConfig, getValue } from 'firebase/remote-con
 import { getAiFirebaseApp } from '../firebaseApp';
 import type { ModelLike } from './askAgent.ts';
 import { buildSystemPrompt, declarationsFor, type LivePromptInfo } from './askDeclarations.ts';
-import { readGrounding, SEARCH_MAX_OUTPUT_TOKENS, SEARCH_SYSTEM, type WebLookup } from './askSearch.ts';
+import { readGrounding, SEARCH_MAX_OUTPUT_TOKENS, searchSystem, type WebLookup } from './askSearch.ts';
 
 /** Gemini 3.x Flash output ceiling. Thinking tokens count toward the same budget, so a low cap cuts the visible answer off. */
 export const MAX_OUTPUT_TOKENS = 65_536;
@@ -94,7 +94,7 @@ export async function loadAssistant(managers: string[], live?: LivePromptInfo | 
   }));
   const search = web ? bindSearch(getGenerativeModel(ai, {
     model: remote.ask_model,
-    systemInstruction: SEARCH_SYSTEM,
+    systemInstruction: searchSystem(),
     tools: [{ googleSearch: {} }] as never,
     generationConfig: { maxOutputTokens: SEARCH_MAX_OUTPUT_TOKENS },
   })) : undefined;
