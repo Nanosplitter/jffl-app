@@ -199,7 +199,7 @@ test('matches the cup page for the same snapshot', () => {
 test('keeps shared answers short and private chats generic', () => {
   const attack = '<script>alert("x")</script> & friends';
   const share = resolvePreview('/archive/ask/s/abcdefghij123456', '', { share: { title: attack, createdAt: '2026-10-26T00:00:00.000Z' } });
-  assert.equal(share.description, 'A shared answer from Ask the archive.');
+  assert.equal(share.description, 'A shared answer from JAI.');
   assert.doesNotMatch(share.description, /alert/);
   const html = injectSocialMeta(shell, share);
   assert.match(html, /&lt;script&gt;/);

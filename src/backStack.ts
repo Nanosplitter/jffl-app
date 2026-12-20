@@ -73,7 +73,7 @@ export function fallbackBackLabel(pathname: string) {
   const historyWeek = pathname.match(/^\/archive\/weeks(?:\/(\d+))?$/);
   if (historyWeek) return historyWeek[1] ? `Week ${historyWeek[1]} in history` : 'Week in history';
   if (pathname === '/archive/ask/share') return 'Shared answer';
-  if (pathname === '/archive/ask') return 'Ask the archive';
+  if (pathname === '/archive/ask') return 'JAI';
   if (pathname === '/archive/managers') return 'Managers';
   if (pathname.startsWith('/archive')) return 'Archive';
   const leagueSlug = pathname.match(/^\/league\/([^/]+)/)?.[1];

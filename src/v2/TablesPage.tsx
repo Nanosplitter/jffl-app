@@ -1,0 +1,137 @@
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ChevronRight } from 'lucide-react';
+import { useFollowed } from '../account';
+import { usePageLabel } from '../BackLink';
+import { buildCup, seasonOutlook, type CupId, type SummaryMap } from '../competitions';
+import { useSummaries } from '../data';
+import { isFollowedTeam } from '../follow';
+import { managerFor } from '../reference';
+import { LEAGUES, type LeagueSlug, type LeagueSummary, type Team } from '../types';
+import { points, record } from '../ui';
+import { bandFor, bandLabel, combinedTable, jfflCupAlive, REGULAR_SEASON_WEEKS, superbowlAlive, tableRank, trophyPath, type Band } from './tableBands';
+
+type View = LeagueSlug | 'combined';
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'premier', label: 'Premier' },
+  { id: 'championship', label: 'Champ.' },
+  { id: 'league-one', label: 'League One' },
+  { id: 'combined', label: 'Combined' },
+];
+const LEAGUE_NAME: Record<LeagueSlug, string> = { premier: 'Premier', championship: 'Championship', 'league-one': 'League One' };
+
+function Logo({ team }: { team: Team }) {
+  const initials = team.name.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0]?.toUpperCase()).join('');
+  return <span className="v2-logo" aria-hidden="true">{team.logoUrl ? <img src={team.logoUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} /> : null}<span>{initials}</span></span>;
+}
+
+function TeamCell({ slug, team, sub, chip, note }: { slug: LeagueSlug; team: Team; sub: string; chip?: string | null; note?: string | null }) {
+  const followed = useFollowed();
+  const on = isFollowedTeam(followed, slug, team.id);
+  return <Link className={`v2-team${on ? ' mine' : ''}`} to={`/league/${slug}/team/${team.id}`}>
+    <span className="v2-team-manager">{managerFor(slug, team.id)?.manager ?? team.name}</span>
+    <span className="v2-team-club">{sub}</span>
+    {note && <span className="v2-team-note">{note}</span>}
+    {chip && <span className="v2-chip-row"><span className="v2-chip">{chip}</span></span>}
+  </Link>;
+}
+
+function Head() {
+  return <><colgroup><col className="c-rank" /><col className="c-logo" /><col /><col className="c-wl" /><col className="c-pts" /></colgroup><thead><tr><th scope="col" className="c-rank">#</th><th scope="col" colSpan={2}>Team</th><th scope="col" className="c-num">W–L</th><th scope="col" className="c-num">Pts</th></tr></thead></>;
+}
+
+function LeagueTable({ data, board }: { data: LeagueSummary; board: SummaryMap }) {
+  const followed = useFollowed();
+  const playoffs = data.week > REGULAR_SEASON_WEEKS;
+  const sb = superbowlAlive(data);
+  const cup = jfflCupAlive(board);
+  const teams = data.teams.slice().sort((a, b) => (tableRank(a) ?? 99) - (tableRank(b) ?? 99));
+  let last: Band | null = null;
+  return <div className="v2-card v2-table-wrap"><table className="v2-table">
+    <caption className="sr-only">{data.leagueName} table</caption>
+    <Head />
+    <tbody>{teams.flatMap(team => {
+      const rank = tableRank(team);
+      const band = bandFor(data.slug, rank);
+      const rows = [];
+      if (band !== last) {
+        rows.push(<tr key={`band-${band}`} className={`v2-band ${band}`}><td colSpan={5}>{band === 'up' ? '↑ ' : band === 'down' ? '↓ ' : ''}{bandLabel(data.slug, band)}{!playoffs && <span className="v2-band-note"> if the season ended today</span>}</td></tr>);
+        last = band;
+      }
+      const chip = trophyPath(data.slug, band, sb.has(team.id), cup.has(`${data.slug}:${team.id}`));
+      const outlook = playoffs ? null : seasonOutlook(data.slug, team, data.teams);
+      const mine = isFollowedTeam(followed, data.slug, team.id);
+      rows.push(<tr key={team.id} className={`${band}${mine ? ' mine' : ''}`}>
+        <td className="c-rank">{rank ?? '—'}</td>
+        <td className="c-logo"><Logo team={team} /></td>
+        <td className="c-team"><TeamCell slug={data.slug} team={team} sub={team.name} chip={chip} note={outlook && outlook.label !== '—' ? [outlook.label, outlook.detail].filter(Boolean).join(' · ') : null} /></td>
+        <td className="c-num strong">{record(team)}</td>
+        <td className="c-num">{points(team.pointsFor == null ? null : Math.round(team.pointsFor))}</td>
+      </tr>);
+      return rows;
+    })}</tbody>
+  </table></div>;
+}
+
+function CombinedTable({ board }: { board: SummaryMap }) {
+  const followed = useFollowed();
+  const rows = combinedTable(board);
+  return <div className="v2-card v2-table-wrap"><table className="v2-table">
+    <caption className="sr-only">All 30 teams as one league</caption>
+    <Head />
+    <tbody>{rows.map(({ slug, team }, index) => <tr key={`${slug}-${team.id}`} className={isFollowedTeam(followed, slug, team.id) ? 'mine' : undefined}>
+      <td className="c-rank">{index + 1}</td>
+      <td className="c-logo"><Logo team={team} /></td>
+      <td className="c-team"><TeamCell slug={slug} team={team} sub={`${LEAGUE_NAME[slug]} · ${team.name}`} /></td>
+      <td className="c-num strong">{record(team)}</td>
+      <td className="c-num">{points(team.pointsFor == null ? null : Math.round(team.pointsFor))}</td>
+    </tr>)}</tbody>
+  </table></div>;
+}
+
+function CupList({ board }: { board: SummaryMap }) {
+  const week = Math.max(0, ...Object.values(board).map(data => data?.week ?? 0));
+  return <div className="v2-card v2-list">{(['jffl', 'premier', 'championship', 'league-one'] as CupId[]).map(id => {
+    const cup = buildCup(id, board);
+    const round = cup.rounds.find(item => item.weeks.includes(week)) ?? cup.rounds.find(item => item.matches.some(match => match.status === 'waiting' || match.status === 'live')) ?? cup.rounds.at(-1);
+    const line = cup.champion ? `Won by ${cup.champion.manager}` : round ? `${round.name} · ${round.weeks.length > 1 ? `weeks ${round.weeks.join('–')}` : `week ${round.weeks[0]}`}` : '';
+    return <Link key={id} className="v2-leader" to={`/cups/${id}`}>
+      <span className={`stripe ${id}`} aria-hidden="true" />
+      <span className="grow"><span className="v2-strong">{cup.name}</span><span className="v2-muted">{line}</span></span>
+      <ChevronRight size={18} aria-hidden="true" />
+    </Link>;
+  })}</div>;
+}
+
+export function TablesPage() {
+  const { view: param } = useParams();
+  const navigate = useNavigate();
+  const view: View = VIEWS.some(item => item.id === param) ? param as View : 'premier';
+  usePageLabel('Tables');
+  const summaries = useSummaries();
+  const board: SummaryMap = {};
+  for (const meta of LEAGUES) if (summaries[meta.slug].data) board[meta.slug] = summaries[meta.slug].data!;
+  const loaded = Object.values(board).filter((data): data is LeagueSummary => !!data);
+  const done = Math.min(REGULAR_SEASON_WEEKS, Math.max(0, ...loaded.map(data => data.completedWeeks ?? data.week - 1)));
+  const data = view === 'combined' ? null : board[view];
+  return <div className="v2-page v2-tables">
+    <div className="v2-title"><h1>Tables</h1><span className="v2-muted">{done ? `After week ${done}` : ''}</span></div>
+    <div className="v2-tables-grid">
+      <div className="v2-stack">
+        <div className="v2-segmented" role="group" aria-label="Table">
+          {VIEWS.map(item => <button key={item.id} type="button" aria-pressed={view === item.id} onClick={() => navigate(`/tables/${item.id}`, { replace: true })}>{item.label}</button>)}
+        </div>
+        {view === 'combined' ? (loaded.length ? <CombinedTable board={board} /> : <p className="v2-empty">Loading…</p>) : data ? <LeagueTable data={data} board={board} /> : <p className="v2-empty">{summaries[view].error ? 'This table is temporarily unavailable.' : 'Loading…'}</p>}
+        {view !== 'combined' && <Link className="v2-link" to={`/league/${view}`}>Full {LEAGUES.find(item => item.slug === view)?.name} page</Link>}
+      </div>
+      <aside className="v2-stack">
+        <h2 className="v2-h2">Cups</h2>
+        {loaded.length > 0 && <CupList board={board} />}
+        <div className="v2-card v2-list">
+          <Link className="v2-leader" to="/weekly"><span className="grow v2-strong">Weekly roundup</span><ChevronRight size={18} aria-hidden="true" /></Link>
+          <Link className="v2-leader" to="/players"><span className="grow v2-strong">Players</span><ChevronRight size={18} aria-hidden="true" /></Link>
+          <Link className="v2-leader" to="/history"><span className="grow v2-strong">This season’s trophies</span><ChevronRight size={18} aria-hidden="true" /></Link>
+        </div>
+      </aside>
+    </div>
+  </div>;
+}

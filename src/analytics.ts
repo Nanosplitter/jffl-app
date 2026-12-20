@@ -20,7 +20,7 @@ export function screenName(pathname: string) {
   if (root === 'cups') return b === 'match' ? 'Cup match' : 'Cups';
   if (root === 'history') return a === 'cup' ? 'Cup history' : 'History';
   if (root === 'archive') {
-    if (a === 'ask') return 'Ask the archive';
+    if (a === 'ask') return 'JAI';
     if (a === 'records') return 'Record book';
     if (a === 'titles') return 'Titles';
     if (a === 'rivals') return 'Rivals';

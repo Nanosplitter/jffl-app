@@ -3,7 +3,7 @@ import { NavLink } from 'react-router-dom';
 export function ArchiveNav() {
   return <nav className="section-nav archive-nav" aria-label="Archive">
     <NavLink to="/archive" end>Overview</NavLink>
-    <NavLink to="/archive/ask">Ask the archive</NavLink>
+    <NavLink to="/archive/ask">JAI</NavLink>
     <NavLink to="/archive/records">Record book</NavLink>
     <NavLink to="/archive/titles">Titles</NavLink>
     <NavLink to="/archive/rivals">Head-to-head</NavLink>

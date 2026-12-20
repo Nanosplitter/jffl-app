@@ -7,6 +7,7 @@ import App from './App';
 import { keepSiteFresh } from './freshness';
 import './styles.css';
 import './competition-styles.css';
+import './v2/v2.css';
 
 keepSiteFresh();
 

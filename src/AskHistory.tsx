@@ -151,7 +151,7 @@ const livePrompt = (archive: Archive): LivePromptInfo | null => archive.live
 const promptKey = (info: LivePromptInfo | null) => info ? `${info.season}:${info.week}:${info.players}` : 'none';
 
 export function AskPage() {
-  usePageLabel('Ask the archive');
+  usePageLabel('JAI');
   const { threadId } = useParams();
   const account = useAccount();
   const dark = useDarkMode();
@@ -578,7 +578,7 @@ export function AskPage() {
 
   return <div className={`ask-page${messages.length ? ' ask-has-thread' : ''}`}>
     <ArchiveNav />
-    <section className="page-intro"><div><p className="eyebrow">League archive</p><h1>Ask the archive</h1><p className="intro-copy">Ask about 24 seasons of JFFL history{archive.live ? ' and the season in progress' : ''} in your own words. The assistant looks the answer up in the archive, can draw a chart you can adjust, and can check a live public source.</p><LiveNote archive={archive} /></div></section>
+    <section className="page-intro"><div><p className="eyebrow">League archive</p><h1>JAI</h1><p className="intro-copy">Ask about 24 seasons of JFFL history{archive.live ? ' and the season in progress' : ''} in your own words. The assistant looks the answer up in the archive, can draw a chart you can adjust, and can check a live public source.</p><LiveNote archive={archive} /></div></section>
 
     {unavailable && <p className="notice" role="status">The assistant is not switched on for this site yet. The archive pages and any shared links still work.</p>}
     {mock && <p className="notice" role="status">Local test assistant: canned wording, real archive numbers. It is only available in development.</p>}
@@ -695,7 +695,7 @@ export function AskSharePage() {
   return <div className="ask-page">
     <ArchiveNav />
     <section className="page-intro"><div>
-      <p className="eyebrow">Shared from Ask the archive</p>
+      <p className="eyebrow">Shared from JAI</p>
       <h1>{built?.question || 'Shared chart'}</h1>
     </div></section>
     {state.status === 'loading' && <div className="waiting" role="status">Opening shared chart…</div>}
@@ -838,7 +838,7 @@ export function AskSavedSharePage() {
   return <div className="ask-page">
     <ArchiveNav />
     <section className="page-intro"><div>
-      <p className="eyebrow">Shared from Ask the archive</p>
+      <p className="eyebrow">Shared from JAI</p>
       <h1>{frozen?.title || 'Shared chat'}</h1>
     </div></section>
     {loading && <div className="waiting" role="status">Opening shared chat…</div>}
