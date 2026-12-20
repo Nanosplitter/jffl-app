@@ -1,6 +1,8 @@
 name: Deploy
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       target:
@@ -15,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: deploy-production
@@ -28,8 +31,49 @@ jobs:
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Choose what to publish
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANUAL_TARGET: ${{ inputs.target }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            target="$MANUAL_TARGET"
+          else
+            # Compare against the last push that deployed, so a change is never
+            # skipped when a queued run is replaced by a newer push.
+            base=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' || true)
+            if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+              echo "No earlier push deploy to compare with, so publishing everything."
+              target="hosting,functions"
+            else
+              changed=$(git diff --name-only "$base" "$GITHUB_SHA")
+              echo "Changed since $base:"
+              echo "$changed"
+              hosting=false
+              functions=false
+              if echo "$changed" | grep -Eq '^(src/|public/|index\.html$|package(-lock)?\.json$|vite\.config\.ts$|tsconfig\.json$|firebase\.json$)'; then hosting=true; fi
+              # Social link previews bundle code from src/, so a src/ change republishes functions too.
+              if echo "$changed" | grep -Eq '^(functions/|functions-social/|src/|firebase\.json$)'; then functions=true; fi
+              if [ "$hosting" = true ] && [ "$functions" = true ]; then target="hosting,functions"
+              elif [ "$hosting" = true ]; then target="hosting"
+              elif [ "$functions" = true ]; then target="functions"
+              else target=""
+              fi
+            fi
+          fi
+          if [ -z "$target" ]; then
+            echo "Nothing the site or functions use changed, so there is nothing to publish."
+          else
+            echo "Publishing: $target"
+          fi
+          echo "target=$target" >> "$GITHUB_OUTPUT"
 
       - name: Require deploy credentials
+        if: steps.plan.outputs.target != ''
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
           PRODUCTION_ENV: ${{ secrets.PRODUCTION_ENV }}
@@ -39,28 +83,29 @@ jobs:
             echo "Add the FIREBASE_SERVICE_ACCOUNT secret: a JSON key for a deploy service account on jffl-live-colin."
             missing=1
           fi
-          if [ "${{ inputs.target }}" != "functions" ] && [ -z "$PRODUCTION_ENV" ]; then
+          if [ "${{ steps.plan.outputs.target }}" != "functions" ] && [ -z "$PRODUCTION_ENV" ]; then
             echo "Add the PRODUCTION_ENV secret: the public Vite settings from .env.example, without the App Check debug token."
             missing=1
           fi
           exit "$missing"
 
       - name: Set up Node.js
+        if: steps.plan.outputs.target != ''
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
       - name: Install frontend dependencies
-        if: inputs.target != 'functions'
+        if: steps.plan.outputs.target != '' && steps.plan.outputs.target != 'functions'
         run: npm ci
 
       - name: Check competition behavior
-        if: inputs.target != 'functions'
+        if: steps.plan.outputs.target != '' && steps.plan.outputs.target != 'functions'
         run: npm run test:competitions
 
       - name: Write the production client config
-        if: inputs.target != 'functions'
+        if: steps.plan.outputs.target != '' && steps.plan.outputs.target != 'functions'
         env:
           PRODUCTION_ENV: ${{ secrets.PRODUCTION_ENV }}
         run: |
@@ -69,31 +114,33 @@ jobs:
             > .env.production.local
 
       - name: Build the site
-        if: inputs.target != 'functions'
+        if: steps.plan.outputs.target != '' && steps.plan.outputs.target != 'functions'
         run: npm run build
 
       - name: Set up Python
-        if: inputs.target != 'hosting'
+        if: steps.plan.outputs.target != '' && steps.plan.outputs.target != 'hosting'
         uses: actions/setup-python@v5
         with:
           python-version: '3.13'
 
       - name: Prepare the functions environment
-        if: inputs.target != 'hosting'
+        if: steps.plan.outputs.target != '' && steps.plan.outputs.target != 'hosting'
         run: |
           python -m venv functions/venv
           functions/venv/bin/pip install -r functions/requirements.txt
 
       - name: Prepare social link previews
-        if: inputs.target != 'hosting'
+        if: steps.plan.outputs.target != '' && steps.plan.outputs.target != 'hosting'
         run: |
           npm ci --prefix functions-social
           npm --prefix functions-social run build
 
       - name: Authenticate to Google Cloud
+        if: steps.plan.outputs.target != ''
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
       - name: Publish
-        run: npx -y firebase-tools@latest deploy --only "${{ inputs.target }}" --project jffl-live-colin --non-interactive
+        if: steps.plan.outputs.target != ''
+        run: npx -y firebase-tools@latest deploy --only "${{ steps.plan.outputs.target }}" --project jffl-live-colin --non-interactive
