@@ -558,7 +558,8 @@ a.v2-card:hover { text-decoration: none; }
 .v2-jai-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
 .v2-jai-head h1 { margin: 0; font-size: 40px; line-height: 1; }
 .v2-jai-tools { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.v2-pill-button { height: 38px; padding: 0 16px; border-radius: 19px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.v2-pill-button { height: 38px; padding: 0 16px; border-radius: 19px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 600; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; }
+a.v2-pill-button:hover { text-decoration: none; }
 .v2-pill-button:hover { border-color: var(--muted); }
 :root .v2-jai .ask-thread { gap: 16px; }
 :root .v2-jai .ask-empty-state { background: none; border: 0; padding: 0; }
@@ -848,3 +849,6 @@ a.v2-po-game:hover { text-decoration: none; border-color: var(--muted); }
 .v2-archive .recap-metrics .pair-notes { grid-column: 1 / -1; margin: 0; padding: 0 16px; }
 .v2-archive .recap-metrics .pair-notes li:first-child { border-top: 0; }
 @media (max-width: 699px) { .v2-archive .recap-metrics > article:last-of-type:nth-of-type(odd) { grid-column: 1 / -1; } }
+.v2-jai-shared-head h1 { font-size: 32px; line-height: 1.05; margin-top: 4px; }
+:root .v2-jai-shared .ask-share-bar { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; background: none; }
+:root .v2-jai-shared .ask-thread { padding-bottom: 24px; }

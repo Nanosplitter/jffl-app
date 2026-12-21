@@ -147,29 +147,6 @@ function rosterPlayers(slugs: LeagueSlug[], rosters: ReturnType<typeof useRoster
   return Object.fromEntries(slugs.map(slug => [slug, rosters[slug]?.data?.players ?? null])) as Partial<Record<LeagueSlug, RosteredPlayer[] | null>>;
 }
 
-export function CupHubPage() {
-  usePageLabel('Cups');
-  const { data } = useCompetitionData();
-  const rosterSlugs = cupRosterSlugs('jffl');
-  const rosters = useRosters(rosterSlugs);
-  const players = rosterPlayers(rosterSlugs, rosters);
-  const rostersReady = rosterSlugs.every(slug => rosters[slug]?.data || rosters[slug]?.error);
-  const jffl = buildCup('jffl', data);
-  const live = jffl.rounds.flatMap(round => round.matches.flatMap((match, index) => match.status === 'live' ? [{ match, index, weeks: match.weeks, roundName: round.name }] : []));
-  const roundNames = [...new Set(live.map(item => item.roundName))];
-  const liveTitle = roundNames.length === 1 ? `JFFL Cup · ${roundNames[0] === 'Round 1' ? 'opening round' : roundNames[0]}` : 'JFFL Cup · live';
-  return <><section className="page-intro"><div><p className="eyebrow">SEASON 25 <span>/</span> 2026 TOURNAMENTS</p><h1>The cups</h1><p className="intro-copy">The JFFL Cup, plus a cup in each league.</p></div></section><UpdateStrip data={data} />
-    <div className="cup-tiles">{CUP_IDS.map(id => {
-      const cup = buildCup(id, data);
-      const rounds = cup.rounds;
-      const active = rounds.find(round => round.matches.some(match => ['live','tied','unavailable'].includes(match.status))) ?? rounds.find(round => round.matches.some(match => match.status === 'waiting')) ?? rounds.at(-1)!;
-      return <Link key={id} className={`cup-tile ${id}`} to={`/cups/${id}`}><p className="eyebrow">{id === 'jffl' ? 'TWO-WEEK TIES' : 'SINGLE-WEEK TIES'}</p><h2>{cup.name}</h2><p>{cup.champion ? <><span className={leagueInk(cup.champion.slug)}>{cup.champion.manager}</span> · Champion</> : `${active.name} · ${active.weeks.length > 1 ? 'Weeks' : 'Week'} ${active.weeks.join(' + ')}`}</p><span className="tile-link">Open bracket<ArrowUpRight size={17} /></span></Link>;
-    })}</div>
-    <details className="explainer"><summary>How the cups work</summary><p>Your ESPN score counts in your regular league matchup and in any cup tie scheduled for that week. JFFL Cup totals combine two weeks; league cups use one week. Scores retain each league’s scoring rules, even when the same NFL player appears on both sides.</p><p>Winners advance only after every scoring leg is final. A level tie plays again the next week, a second week in a league cup and a third week in the JFFL Cup. If that replay is also level, they settle it with an old fashioned duel.</p></details>
-    {live.length > 0 && <><div className="section-heading"><h2>{liveTitle}</h2><Link className="text-link" to="/cups/jffl">All matchups<ArrowUpRight size={14} /></Link></div><div className="featured-cup-matches">{live.map(({ match, index, weeks }) => <MatchCard key={match.id} match={match} weeks={weeks} data={data} highlighted="" index={index} cupId="jffl" players={rostersReady ? players : null} />)}</div></>}
-  </>;
-}
-
 function ManagerHighlight({ participants, highlighted, onChange }: { participants: { key: string; manager: string }[]; highlighted: string; onChange: (key: string) => void }) {
   const [query, setQuery] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
@@ -452,27 +429,6 @@ export function LeagueStandingsCard({ meta, teams, field, updated, race, error =
     const zoneClass=zone.includes('Relegation')?'danger':zone.includes('promotion')?'promotion':'';
     return <tr key={team.id} className={on ? 'followed' : undefined}><td className="rank"><span className="rank-with-zone"><span>{rank??'—'}</span><span className={`zone-dot ${zoneClass}`} title={zone} role="img" aria-label={zone} /></span></td><td><div className="manager-cell"><Link className={`manager-link ${leagueInk(meta.slug)} ${on ? 'followed-name' : ''}`} to={teamUrl(meta.slug,team.id)}>{profile?.manager??team.name}<FollowedNote on={on} /></Link><span className="muted team-subline"><TeamIdentity team={team}/></span></div></td><td className="numeric">{record(team)}</td><OutlookCell outlook={seasonOutlook(meta.slug, team, source)} className="race-start" /><OutlookCell outlook={playoffOutlook(team, source)} /><td className="numeric emphasis">{points(team.pointsFor)}</td><PointsBack back={scoring.get(team.id)?.back ?? null} role={scoring.get(team.id)?.role ?? 'unknown'} /><td className="numeric">{points(weeklyAverage(team))}</td><td className="numeric muted">{points(team.pointsAgainst)}</td><WeekDelta value={weekChange} /></tr>;
   })}</tbody></table></div>{!teams.length&&<p className="empty-inline">No teams match your search.</p>}</section>;
-}
-
-export function SeasonPage() {
-  const { league: leagueParam } = useParams();
-  const navigate = useNavigate();
-  const league = LEAGUES.some(meta => meta.slug === leagueParam) ? leagueParam! : 'all';
-  usePageLabel('Standings');
-  const { data } = useCompetitionData();
-  const [search, setSearch] = useState('');
-  const [sort, setSort] = useState<'rank'|'points'|'manager'>('rank');
-  if (leagueParam && league === 'all') return <Navigate to="/summary" replace />;
-  return <><SectionNav/><section className="page-intro"><div><p className="eyebrow">2026 SEASON <span>/</span> COMMISSIONER’S SUMMARY</p><h1>Standings</h1><p className="intro-copy">Records, scoring, rank movement, and the promotion race.</p></div></section><UpdateStrip data={data}/>
-    <div className="summary-controls"><label className="search-field"><Search size={17}/><input aria-label="Find a manager or team" placeholder="Find a manager or team" value={search} onChange={event=>setSearch(event.target.value)}/></label><label className="sr-only" htmlFor="summary-league">League</label><select id="summary-league" value={league} onChange={event=>navigate(event.target.value === 'all' ? '/summary' : `/summary/${event.target.value}`)}><option value="all">All leagues</option>{LEAGUES.map(meta=><option key={meta.slug} value={meta.slug}>{meta.name}</option>)}</select><label className="sr-only" htmlFor="summary-sort">Sort standings</label><select id="summary-sort" value={sort} onChange={event=>setSort(event.target.value as typeof sort)}><option value="rank">Sort by rank</option><option value="points">Sort by points</option><option value="manager">Sort by manager</option></select></div>
-    {LEAGUES.filter(meta=>league==='all'||league===meta.slug).map(meta=>{
-      const summary=data[meta.slug];
-      if(!summary) return <section className="surface waiting" key={meta.slug}>{meta.name} data is loading or unavailable.</section>;
-      const teams=summary.teams.filter(team=>`${managerFor(meta.slug,team.id)?.manager} ${team.name}`.toLowerCase().includes(search.toLowerCase())).sort((a,b)=>sort==='points'?(b.pointsFor??-Infinity)-(a.pointsFor??-Infinity):sort==='manager'?(managerFor(meta.slug,a.id)?.manager??a.name).localeCompare(managerFor(meta.slug,b.id)?.manager??b.name):(a.rank??99)-(b.rank??99));
-      return <LeagueStandingsCard key={meta.slug} meta={meta} teams={teams} field={summary.teams} race={summary} />;
-    })}
-    <details className="explainer"><summary>Rank movement, promotion & relegation</summary><p>Week Δ compares the latest completed standings with the previous completed week. An up arrow is a climb.</p><p>Promotion and relegation bands are provisional: Premier’s top six are in the safety zone; Championship and League One’s top four occupy promotion bands; Premier and Championship’s bottom four occupy relegation bands. Trophy-based automatic promotions and saved relegations can change the final allocation.</p><p>Outlook is the promotion and demotion picture with the games still left in the 14-week season. Clinched means the other side cannot catch the record. Likely up means the team outside the promotion spots would have to win out, and this team lose most of what is left, to catch them. Inside is a thinner lead on the right side of the line. Chasing is still alive for the last promotion place, and close. Long shot is alive, but most of the remaining games would have to swing. Safe means the drop is at least two games off, and Demoted means safety cannot be caught. In danger and Drop likely are the teams already in the bottom four, or level with them. Premier has no promotion race, and League One has no demotion race. Playoff reads the top eight the same way: Clinched, Likely in, Inside, Chasing, Long shot, and Out.</p><p>Pts back is how many finished regular-season points behind the most-points leader. The leader is 0. A live week is included once it is final, and playoff weeks are left out.</p></details>
-  </>;
 }
 
 function WeekNav({ week, count }: { week: number; count: number }) {

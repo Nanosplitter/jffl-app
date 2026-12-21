@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAccount, useFollowed } from './account';
-import { ArrowUp, Check, Copy, Share, Square, X } from 'lucide-react';
+import { ArrowUp, Copy, Share, Square, X } from 'lucide-react';
 import { trackAsk, trackAskHarder, trackShare } from './analytics';
 import { usePageLabel } from './BackLink';
 import { AskCardList } from './AskCards';
@@ -681,22 +681,21 @@ export function AskSharePage() {
   const currentAsOf = built?.session.ctx.archive.live?.asOf;
   const managerKey = built?.session.managers.join('|') ?? '';
   const links = useMemo(() => managerLinks(managerKey ? managerKey.split('|') : []), [managerKey]);
-  return <div className="ask-page">
-    <section className="page-intro"><div>
-      <p className="eyebrow">Shared from JAI</p>
-      <h1>{built?.question || 'Shared chart'}</h1>
-    </div></section>
+  return <div className="ask-page v2-jai v2-jai-shared">
+    <div className="v2-jai-head v2-jai-shared-head">
+      <div><span className="v2-kicker accent">Shared from JAI</span><h1>{built?.question || 'Shared chart'}</h1></div>
+    </div>
     {state.status === 'loading' && <div className="waiting" role="status">Opening shared chart…</div>}
-    {state.status === 'error' && <div className="ask-thread"><p className="ask-error" role="alert">{state.message}</p><div className="ask-share-bar"><Link className="button" to="/archive/ask">Ask your own question</Link></div></div>}
+    {state.status === 'error' && <div className="ask-thread"><p className="ask-error" role="alert">{state.message}</p><div className="ask-share-bar"><Link className="v2-pill-button" to="/archive/ask">Ask JAI your own question</Link></div></div>}
     {built && <div className="ask-thread">
       {built.stale && <p className="notice">This link was made from an earlier version of the archive, so numbers may differ slightly.</p>}
       {built.liveAsOf && built.liveAsOf !== currentAsOf && <p className="notice">This link used this season’s numbers as of {asOfLabel(built.liveAsOf)}. The charts show {currentAsOf ? `the numbers as of ${asOfLabel(currentAsOf)}` : 'only what is available now'}, so they may have changed since the link was made.</p>}
       {built.skipped > 0 && <p className="notice">{built.skipped} chart{built.skipped === 1 ? '' : 's'} in this link could not be rebuilt and {built.skipped === 1 ? 'was' : 'were'} left out.</p>}
-      {built.text && <div><Answer text={built.text} links={links} /><p className="source-note">The written summary comes from the link and has not been checked. The charts below are rebuilt from the archive.</p></div>}
-      {built.cards.length > 0 && <div><AskCardList cards={built.cards.map((spec, index) => ({ id: `shared-card-${index}`, spec }))} summaries={archive.live?.summaries ?? NO_SUMMARIES} /><p className="source-note">Cards show the latest league numbers, not the numbers when the link was made.</p></div>}
-      <div className="ask-charts">{built.charts.map(chart => <ChartView key={chart.id} spec={chart.spec} session={built.session} color={color} dark={dark} initialControls={chart.controls}
-        onAsk={prompt => navigate('/archive/ask', { state: { prompt } })} />)}</div>
-      <div className="ask-share-bar"><Link className="button" to="/archive/ask"><Check size={15} aria-hidden="true" />Ask your own question</Link></div>
+      {built.text && <div className="v2-jai-card"><Answer text={built.text} links={links} /></div>}
+      {built.cards.length > 0 && <div><AskCardList cards={built.cards.map((spec, index) => ({ id: `shared-card-${index}`, spec }))} summaries={archive.live?.summaries ?? NO_SUMMARIES} /></div>}
+<div className="v2-jai-card"><div className="ask-charts">{built.charts.map(chart => <ChartView key={chart.id} spec={chart.spec} session={built.session} color={color} dark={dark} initialControls={chart.controls}
+        onAsk={prompt => navigate('/archive/ask', { state: { prompt } })} />)}</div></div>
+      <div className="ask-share-bar"><Link className="v2-pill-button" to="/archive/ask">Ask JAI your own question</Link></div>
     </div>}
   </div>;
 }
@@ -823,29 +822,28 @@ export function AskSavedSharePage() {
     await deleteShare(account.user.uid, shareId);
     navigate('/archive/ask');
   };
-  return <div className="ask-page">
-    <section className="page-intro"><div>
-      <p className="eyebrow">Shared from JAI</p>
-      <h1>{frozen?.title || 'Shared chat'}</h1>
-    </div></section>
+  return <div className="ask-page v2-jai v2-jai-shared">
+    <div className="v2-jai-head v2-jai-shared-head">
+      <div><span className="v2-kicker accent">Shared from JAI</span><h1>{frozen?.title || 'Shared chat'}</h1></div>
+    </div>
     {loading && <div className="waiting" role="status">Opening shared chat…</div>}
-    {error && <div className="ask-thread"><p className="ask-error" role="alert">{error}</p><div className="ask-share-bar"><Link className="button" to="/archive/ask">Ask your own question</Link></div></div>}
+    {error && <div className="ask-thread"><p className="ask-error" role="alert">{error}</p><div className="ask-share-bar"><Link className="v2-pill-button" to="/archive/ask">Ask JAI your own question</Link></div></div>}
     {frozen && ready && <div className="ask-thread">
       {built.some(item => item.stale) && <p className="notice">This link was made from an earlier version of the archive, so numbers may differ slightly.</p>}
       {frozen.liveAsOf && frozen.liveAsOf !== currentAsOf && <p className="notice">This link used this season’s numbers as of {asOfLabel(frozen.liveAsOf)}. Charts show {currentAsOf ? `the numbers as of ${asOfLabel(currentAsOf)}` : 'only what is available now'}.</p>}
       {built.map(({ message, charts, session, skipped }) => <div key={message.id} className={`ask-msg ${message.role}`}>
-        {message.role === 'user' ? <div className="ask-bubble-user"><span className="sr-only">Asked: </span>{message.text}</div> : <>
+        {message.role === 'user' ? <div className="ask-bubble-user"><span className="sr-only">Asked: </span>{message.text}</div> : <div className="v2-jai-card">
           {message.text && <Answer text={message.text} links={links} />}
           <WebSources sources={message.webSources} />
           {!!skipped && <p className="notice">{skipped} chart{skipped === 1 ? '' : 's'} could not be rebuilt.</p>}
           {message.cards.length > 0 && <AskCardList cards={message.cards.map((spec, index) => ({ id: `${message.id}-card-${index}`, spec }))} summaries={summaries} />}
           {session && charts.length > 0 && <div className="ask-charts">{charts.map(chart => <ChartView key={chart.id} spec={chart.spec} session={session} color={color} dark={dark} initialControls={chart.controls} onAsk={prompt => navigate('/archive/ask', { state: { prompt } })} />)}</div>}
-        </>}
+        </div>}
       </div>)}
       <div className="ask-share-bar">
-        {account.user && <button type="button" className="button" onClick={() => void keep()}><Check size={15} aria-hidden="true" />Continue in my chats</button>}
-        {account.user?.uid === frozen.owner && <button type="button" onClick={() => void remove()}>Delete link</button>}
-        <Link className="button" to="/archive/ask">Ask your own question</Link>
+        {account.user && <button type="button" className="v2-pill-button" onClick={() => void keep()}>Continue in my chats</button>}
+        {account.user?.uid === frozen.owner && <button type="button" className="v2-pill-button" onClick={() => void remove()}>Delete link</button>}
+        <Link className="v2-pill-button" to="/archive/ask">Ask JAI your own question</Link>
       </div>
     </div>}
   </div>;

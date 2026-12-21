@@ -9,7 +9,7 @@ import { LEAGUES, type LeagueSlug, type LeagueSummary, type LiveGame, type Match
 import { kickoffLabel } from './kickoff';
 import { useRefreshNudge } from './nudge';
 import { Fresh, OutlookCell, PointsBack, points, record, weeklyAverage } from './ui';
-import { CupHubPage, CupMatchPage, CupPage, LeagueMatchPage, LeagueStandingsCard, SeasonPage, WeeklyPage, HistoryPage } from './CompetitionPages';
+import { CupMatchPage, CupPage, LeagueMatchPage, LeagueStandingsCard, WeeklyPage, HistoryPage } from './CompetitionPages';
 const ArchivePage = lazy(() => import('./HistoryExplorer').then(module => ({ default: module.ArchivePage })));
 const RecordsPage = lazy(() => import('./HistoryExplorer').then(module => ({ default: module.RecordsPage })));
 const TitlesPage = lazy(() => import('./HistoryExplorer').then(module => ({ default: module.TitlesPage })));
@@ -221,36 +221,6 @@ function FollowedMatchdayStrip() {
   return <Link className="matchday-strip" to="/matchday"><span><span className="eyebrow">Your matchday</span><strong className={`${leagueInk(slug)} followed-name`}>{followed.name} {points(mine)}<FollowedNote on /></strong><span className="muted"> · {opponent}{oppId ? ` ${points(theirs)}` : ''}</span></span><ArrowUpRight size={16} aria-hidden="true" /></Link>;
 }
 
-function Overview() {
-  usePageLabel('Home');
-  const summaries = useSummaries();
-  const loaded = Object.values(summaries).map(state => state.data).filter((data): data is LeagueSummary => !!data);
-  const [openKey, setOpenKey] = useState<string | null>(null);
-  const rosters = useRosters(LEAGUES.map(meta => meta.slug));
-  const live = useLive(LEAGUES.map(meta => meta.slug));
-  const players = Object.fromEntries(LEAGUES.map(meta => [meta.slug, rosters[meta.slug]?.data?.players ?? null])) as Partial<Record<LeagueSlug, RosteredPlayer[] | null>>;
-  const games = Object.assign({}, ...LEAGUES.map(meta => live[meta.slug]?.data?.games ?? {})) as Record<string, LiveGame>;
-  const board: SummaryMap = {};
-  for (const meta of LEAGUES) if (summaries[meta.slug].data) board[meta.slug] = summaries[meta.slug].data!;
-  return <><section className="page-intro"><div><p className="eyebrow">SEASON 25 <span>/</span> 2026 <span>/</span> WEEK {loaded[0]?.week ?? '—'}</p><h1>The leagues</h1><p className="intro-copy">Three leagues. One JFFL.</p></div></section>
-    <FollowedMatchdayStrip />
-    <WeekPulse loaded={loaded} />
-    <nav className="overview-links" aria-label="More from JFFL"><Link to="/weekly">Weekly roundup<ArrowUpRight size={14}/></Link><Link to="/history">Trophies & history<ArrowUpRight size={14}/></Link></nav>
-    {loaded.length > 0 && <CupStrip data={board} players={players} games={games} />}
-    <div className="home-leagues">{LEAGUES.map(meta => { const state = summaries[meta.slug]; const roster = rosters[meta.slug]; const teams = state.data ? state.data.teams.slice().sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99)) : []; return <section className={`home-league ${meta.slug}`} key={meta.slug}>{state.data ? <LeagueStandingsCard meta={meta} teams={teams} updated={state.data} error={state.error} /> : <Waiting error={state.error} />}{state.data && <div className="mini-matchups">{state.data.matchups.map(matchup => { const key = `${meta.slug}:${matchup.id}`; const open = openKey === key; return <MatchupCard key={matchup.id} matchup={matchup} data={state.data!} compact board to={`/league/${meta.slug}/match/${matchup.id}`} expanded={open} onToggle={() => setOpenKey(open ? null : key)} lineup={open ? { players: roster?.data?.players ?? null, loading: roster?.loading ?? true, error: roster?.error ?? false } : undefined} />; })}</div>}</section>; })}</div>
-  </>;
-}
-
-function LeaguePage() {
-  const { slug = '' } = useParams();
-  const meta = leagueMeta(slug);
-  usePageLabel(meta?.name ?? null);
-  const summaries = useSummaries();
-  if (!meta) return <NotFound />;
-  const state = summaries[meta.slug];
-  return <><section className="page-intro league-intro"><div className="league-title"><LeagueMark slug={slug} size="large" /><div><p className="eyebrow">JFFL <span>/</span> 2026 SEASON</p><h1>{meta.name}</h1></div></div><a className="button secondary" href={`https://fantasy.espn.com/football/league?leagueId=${meta.espnId}`} target="_blank" rel="noreferrer">View on ESPN<ExternalLink size={14} /></a></section>{state.data ? <div className="league-layout" data-matchups={state.data.matchups.length}><div className="section-heading"><div><h2>Week {state.data.week} scoreboard</h2></div><Fresh data={state.data} error={state.error} /></div>{(() => { const matchups = state.data!.matchups; const card = (matchup: Matchup, className = '') => <MatchupCard key={matchup.id} className={className} matchup={matchup} data={state.data!} to={`/league/${meta.slug}/match/${matchup.id}`} />; const standings = <section className="surface standings-panel"><div className="surface-heading"><h2>Standings</h2><Link to={`/players/${slug}`}>Browse players</Link></div><Standings data={state.data!} /></section>; const scoring = <section className="surface scoring"><div className="surface-heading"><h2>Scoring</h2></div>{state.data!.scoring.length ? <dl>{state.data!.scoring.map((item, index) => <div key={index}><dt>{scoringLabel(item.name)}</dt><dd>{points(item.points)}</dd></div>)}</dl> : <p className="muted">Scoring details are not supplied.</p>}</section>; return matchups.length === 5 ? <><div className="board-main">{card(matchups[0])}{card(matchups[1])}{card(matchups[3], 'slot-3')}{card(matchups[4], 'slot-4')}{standings}</div><div className="board-side">{card(matchups[2], 'slot-2')}{scoring}</div></> : <>{matchups.map(matchup => card(matchup))}{standings}{scoring}</>; })()}</div> : <Waiting error={state.error} />}</>;
-}
-
 const STAT_ORDER = ['Pass attempts', 'Completions', 'Pass yards', 'Pass TD', 'Interceptions', 'Rush attempts', 'Rush yards', 'Rush TD', 'Receptions', 'Rec yards', 'Rec TD', 'Targets', 'Fumbles', 'Fumbles lost', 'Field goals', 'Extra points', 'Defensive TD', 'Defensive INT', 'Fumble recoveries', 'Safeties', 'Sacks', 'Points allowed', 'Yards allowed'];
 
 function statKeys(player: RosteredPlayer) {
@@ -272,118 +242,6 @@ function PlayerTable({ players, slug, teams, showSlot = true, week, scoring }: {
     return [<tr key={id}><td><PlayerLink player={player} injury={player.injuryStatus} /></td>{teams && <td><Link className={leagueInk(slug)} to={teamLink(slug, player.teamId)}>{teams.find(team => team.id === player.teamId) ? <TeamIdentity team={teams.find(team => team.id === player.teamId)!} /> : '—'}</Link></td>}{showSlot && <td className="col-slot"><span className="slot">{slotLabel(player.slot)}</span></td>}<td className={`numeric${onBye ? ' bye-now' : ''}`}>{bye ?? '—'}{onBye ? <span className="sr-only">, this week</span> : null}</td><td className="numeric emphasis"><ScoreButton player={player} value={points(player.weekPoints)} explain={explain} scoring={scoring} /></td><td className="numeric muted">{points(player.projectedPoints)}</td><td className="numeric col-season">{points(player.seasonPoints)}</td><td className="numeric col-avg">{points(player.averagePoints)}</td><td><button type="button" className="stat-toggle" aria-expanded={open} aria-label={`Statistics for ${player.name}`} onClick={() => setOpenId(open ? null : id)}>Stats</button></td></tr>,
       open ? <tr key={`${id}-stats`} className="stat-row"><td colSpan={columns}>{keys.length ? <table className="stat-panel"><thead><tr><th>Statistic</th>{showWeek && <th>Week</th>}<th>Season</th></tr></thead><tbody>{keys.map(key => <tr key={key}><th>{key}</th>{showWeek && <td>{points(player.weekStats[key])}</td>}<td>{points(player.seasonStats[key])}</td></tr>)}</tbody></table> : <p className="empty-inline">Stats are not available yet.</p>}</td></tr> : null];
   })}</tbody></table></div>;
-}
-
-function TeamPage() {
-  const followed = useFollowed();
-  const { slug = '', teamId = '' } = useParams();
-  const meta = leagueMeta(slug);
-  const summaries = useSummaries();
-  const rosters = useRosters(LEAGUES.map(item => item.slug));
-  usePageLabel(meta ? managerFor(meta.slug, teamId)?.manager ?? null : null);
-  if (!meta) return <NotFound />;
-  const summaryState = summaries[meta.slug];
-  const data = summaryState.data;
-  const roster = rosters[meta.slug];
-  if (!data) return <Waiting error={summaryState.error} />;
-  const team = data.teams.find(item => item.id === teamId);
-  if (!team) return <NotFound />;
-  const profile = managerFor(meta.slug, teamId);
-  const matchup = data.matchups.find(item => item.homeTeamId === teamId || item.awayTeamId === teamId);
-  const board: SummaryMap = {};
-  for (const league of LEAGUES) if (summaries[league.slug].data) board[league.slug] = summaries[league.slug].data!;
-  const played = finishedSeriesGames(board);
-  const cupMatches = currentCupMatchesForTeam(board, meta.slug, teamId);
-  const players = roster?.data?.players.filter(player => player.teamId === teamId) ?? [];
-  const mismatched = roster?.data && roster.data.updatedAt !== data.updatedAt;
-  return <>
-    <section className="page-intro">
-      <div>
-        <p className="eyebrow">{meta.name.toUpperCase()} <span>/</span> TEAM</p>
-        <h1 className="team-page-name"><TeamIdentity className={leagueInk(meta.slug)} team={team} /></h1>
-      </div>
-      <span className="big-rank">#{team.rank ?? '—'}</span>
-    </section>
-    <div className="team-page">
-      <p className="team-fresh"><Fresh data={data} error={summaryState.error || !!roster?.error || !!mismatched} /></p>
-      {profile && <div className="manager-profile">
-        <strong>Manager: <span className={`${leagueInk(meta.slug)} ${isFollowedTeam(followed, meta.slug, teamId) ? 'followed-name' : ''}`}>{profile.manager}<FollowedNote on={isFollowedTeam(followed, meta.slug, teamId)} /></span></strong>
-        <span>{profile.seasons} {profile.seasons === 1 ? 'season' : 'seasons'} · {profile.trophies} historical trophies</span>
-        <Link to={`/matchday/${meta.slug}/${teamId}`}>Matchday<ArrowUpRight size={14}/></Link>
-        <Link to={`/cups/jffl/highlight/${encodeURIComponent(profile.manager)}`}>JFFL Cup · seed {profile.jfflSeed}<ArrowUpRight size={14}/></Link>
-        <Link to={`/cups/${meta.slug}/highlight/${encodeURIComponent(profile.manager)}`}>League Cup · seed {profile.leagueSeed}<ArrowUpRight size={14}/></Link>
-      </div>}
-      <div className="team-metrics">
-        <Metric label="Record" value={record(team)} />
-        <Metric label="Points for" value={points(team.pointsFor)} />
-        <Metric label="Points against" value={points(team.pointsAgainst)} />
-        <Metric label="Per week" value={points(weeklyAverage(team))} />
-      </div>
-      {(matchup || cupMatches.length > 0) && <section className="team-matchup">
-        <div className="section-heading"><h2>Matches</h2></div>
-        <div className="team-match-list">
-          {matchup && (() => {
-            const decided = data.weeklyMatchups?.find(item => item.week === data.week && item.homeTeamId === matchup.homeTeamId && item.awayTeamId === matchup.awayTeamId)?.status === 'final';
-            const chance = decided ? null : projectedWinChance(matchup.homeProjected, matchup.awayProjected);
-            const share = pointShare(matchup.awayScore, matchup.homeScore);
-            const bar = chance ? { left: chance.away, right: chance.home, label: `From ESPN projected totals. Away ${chance.away} percent. Home ${chance.home} percent.` } : share ? { ...share, label: `Away ${share.left} percent of the scored points. Home ${share.right} percent.` } : null;
-            const leagueSide = (teamId: string | null, score: number | null, projected: number | null, opponent: number | null) => {
-              const sideTeam = teamId ? data.teams.find(item => item.id === teamId) : undefined;
-              const manager = sideTeam ? managerFor(meta.slug, sideTeam.id)?.manager ?? sideTeam.name : 'Bye';
-              const result = decided && score != null && opponent != null ? score > opponent ? 'Won' : score < opponent ? 'Lost' : 'Tie' : null;
-              const note = !sideTeam ? '' : !decided && projected != null ? `${record(sideTeam)} · Proj ${points(projected)}` : result ? `${record(sideTeam)} · ${result}` : record(sideTeam);
-              return { key: teamId ?? 'bye', logoUrl: sideTeam?.logoUrl, name: manager, mark: sideTeam?.rank, league: sideTeam ? meta.slug : null, detail: sideTeam?.name ?? 'Bye', score: sideTeam ? points(score) : '—', note };
-            };
-            const awaySide = leagueSide(matchup.awayTeamId, matchup.awayScore, matchup.awayProjected, matchup.homeScore);
-            const homeSide = leagueSide(matchup.homeTeamId, matchup.homeScore, matchup.homeProjected, matchup.awayScore);
-            return <TeamMatchSheet label={`Week ${data.week} · League`} status={decided ? 'Final' : undefined} to={`/league/${meta.slug}/match/${matchup.id}`} bar={bar} history={finalsNote(awaySide.name, homeSide.name, 'latest', played)} sides={[awaySide, homeSide]} />;
-          })()}
-          {cupMatches.map(item => {
-            const status = item.match.status === 'tied' ? 'Old fashioned duel' : item.match.status === 'live' && item.match.replay ? 'Replay week' : { bye: 'Bye', waiting: '', live: '', final: 'Final', unavailable: 'Scores pending' }[item.match.status];
-            const crossLeague = item.cupId === 'jffl';
-            const share = item.match.status === 'bye' ? null : pointShare(item.match.a.total, item.match.b.total);
-            const open = item.match.status === 'live' || item.match.status === 'waiting';
-            const rosterPlayers = Object.fromEntries(LEAGUES.map(league => [league.slug, rosters[league.slug]?.data?.players ?? null])) as Partial<Record<LeagueSlug, RosteredPlayer[] | null>>;
-            const pending = open && [item.match.a.participant, item.match.b.participant].some(participant => participant && !rosters[participant.slug]?.data && !rosters[participant.slug]?.error);
-            const chance = open && !pending ? cupMatchChance(item.match, board, rosterPlayers) : null;
-            const odds = chance && chance !== 'level' ? chance : null;
-            const cupSide = (side: typeof item.match.a) => {
-              const participant = side.participant;
-              const sideTeam = participant ? board[participant.slug]?.teams.find(team => team.id === participant.teamId) : undefined;
-              const leagueName = participant ? leagueMeta(participant.slug)?.name.replace(/ League$/, '') : '';
-              const legs = item.weeks.length > 1 && item.match.status !== 'bye' ? item.weeks.map((week, legIndex) => `W${week} ${points(side.legs[legIndex])}`).join(' · ') : '';
-              return {
-                key: participant?.key ?? side.label,
-                logoUrl: sideTeam?.logoUrl,
-                name: participant?.manager ?? (item.match.status === 'bye' ? 'Bye' : 'TBD'),
-                mark: cupSeed(item.cupId, participant),
-                league: participant?.slug,
-                detail: participant ? `${crossLeague && leagueName ? `${leagueName} · ` : ''}${sideTeam?.name ?? 'Team'}` : side.label || 'TBD',
-                score: item.match.status === 'bye' ? '—' : points(side.total),
-                note: legs,
-                winner: !!participant && participant.key === item.match.winner?.key,
-              };
-            };
-            return <TeamMatchSheet key={`${item.cupId}-${item.match.id}`} label={`${item.cupName} · ${item.roundName}`} status={status || undefined} to={`/cups/${item.cupId}/match/${item.match.id}`} note={odds ? `${odds.left}% – ${odds.right}% chance to advance` : chance === 'level' ? 'Level, with both lineups done' : undefined} history={finalsNote(item.match.a.participant?.manager ?? '', item.match.b.participant?.manager ?? '', 'latest', played)} bar={odds ? { left: odds.left, right: odds.right, label: `${item.match.a.participant?.manager ?? 'Away'} has a ${odds.left} percent chance to advance. ${item.match.b.participant?.manager ?? 'Home'} has a ${odds.right} percent chance to advance.` } : share ? { ...share, label: `${item.match.a.participant?.manager ?? 'Away'} ${share.left} percent of the scored points. ${item.match.b.participant?.manager ?? 'Home'} ${share.right} percent.` } : null} sides={[cupSide(item.match.a), cupSide(item.match.b)]} />;
-          })}
-        </div>
-      </section>}
-      <div className="team-roster">
-        <div className="section-heading"><h2>Roster</h2></div>
-        {roster?.data ? <>
-          {mismatched && <p className="notice">Roster and scoreboard snapshots are catching up. Their update times are shown separately.</p>}
-          {(['starter', 'bench', 'ir'] as const).map(group => {
-            const entries = players.filter(player => player.group === group).sort(compareByLineup);
-            return <section className="surface roster-section" key={group}>
-              <div className="surface-heading"><h3>{group === 'starter' ? 'Starters' : group === 'bench' ? 'Bench' : 'Injured reserve'}</h3></div>
-              {entries.length ? <PlayerTable players={entries} slug={meta.slug} week={data.week} scoring={data.scoring} /> : <p className="empty-inline">No players in this section.</p>}
-            </section>;
-          })}
-        </> : <Waiting error={roster?.error} />}
-        {roster?.data && <UpgradeList upgrades={rosterUpgrades(players, roster.data.freeAgents)} swaps={lineupSwaps(players, Date.now())} slug={meta.slug} ready={Array.isArray(roster.data.freeAgents)} />}
-      </div>
-    </div>
-  </>;
 }
 
 function RosterPage() {
@@ -652,7 +510,7 @@ function PlayersPage() {
   </div>;
 }
 
-function NotFound() { return <div className="waiting"><Shield size={30} /><h1>Page not found</h1><Link className="button" to="/">Back to the leagues</Link></div>; }
+function NotFound() { return <div className="v2-page"><div className="v2-title"><h1>Page not found</h1></div><Link className="v2-pill-button" to="/" style={{ alignSelf: 'flex-start' }}>Go to Today</Link></div>; }
 
 function RedirectPath({ to }: { to: string }) {
   const { search, hash } = useLocation();
