@@ -799,3 +799,16 @@ a.v2-po-game:hover { text-decoration: none; border-color: var(--muted); }
 .v2-alltime-small { text-align: right; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .v2-alltime-big { text-align: right; font-family: 'Barlow Condensed', Impact, sans-serif; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .v2-trophies { max-width: 900px; }
+
+/* Match picker */
+.v2-match-pick { max-width: 900px; }
+.v2-match-pick > .v2-race { border: 1px solid var(--line); }
+.v2-pick-grid { display: grid; gap: 14px; }
+@media (min-width: 700px) { .v2-pick-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; } }
+.v2-pick-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+@media (min-width: 700px) { .v2-pick-list { grid-template-columns: 1fr; } }
+.v2-pick-list a { padding: 11px 16px; color: var(--text); font-size: 15px; font-weight: 600; border-bottom: 1px solid var(--line); }
+.v2-pick-list a:hover { text-decoration: none; background: var(--surface-muted); }
+.v2-pick-list a.mine { color: var(--ink-jffl); }
+.v2-cup-hero.proj .hero-numbers { font-size: 32px; gap: 8px; }
+.v2-cup-hero .hero-name { overflow-wrap: normal; word-break: normal; }

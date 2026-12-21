@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { chartMotionKey } from './changePulse';
 import { useChangeFlash, useScoreDelta } from './useChangeFlash';
@@ -684,13 +685,13 @@ function ManagerSwitch({ slug, teamId, week }: { slug: LeagueSlug; teamId: strin
 
 function MatchdayDirectory({ followedKey }: { followedKey: string | null }) {
   const yours = followedKey ? managerFor(followedKey.split(':')[0] ?? '', followedKey.split(':')[1] ?? '') : null;
-  return <div className="matchday">
-    <section className="page-intro"><div><p className="eyebrow">MATCHDAY</p><h1>Matchday</h1><p className="intro-copy">Pick a manager to see every match they play this week.</p></div></section>
-    {yours && <Link className="matchday-strip" to={`/matchday/${yours.slug}/${yours.teamId}`}><span><span className="eyebrow">Your matchday</span><strong className={leagueInk(yours.slug)}>{yours.manager}</strong></span></Link>}
-    <div className="matchday-directory">
-      {LEAGUES.map(meta => <section key={meta.slug}><h2 className={leagueInk(meta.slug)}>{meta.name}</h2><ul>
-        {MANAGERS.filter(item => item.slug === meta.slug).map(item => <li key={item.key}><Link className={item.key === followedKey ? 'is-you' : ''} to={`/matchday/${item.slug}/${item.teamId}`}>{item.manager}</Link></li>)}
-      </ul></section>)}
+  return <div className="v2-page v2-match-pick">
+    <div className="v2-title"><h1>Match</h1><span className="v2-muted">Pick a manager</span></div>
+    {yours && <Link className="v2-card v2-race" to={`/matchday/${yours.slug}/${yours.teamId}`}><span className="v2-race-copy"><span className="v2-kicker">Your match</span><strong>{yours.manager}</strong></span><ChevronRight size={18} aria-hidden="true" /></Link>}
+    <div className="v2-pick-grid">
+      {LEAGUES.map(meta => <section key={meta.slug} className="v2-card" aria-label={meta.name}><h2 className={`v2-card-title v2-league-name ${meta.slug}`}>{meta.name}</h2><div className="v2-pick-list">
+        {MANAGERS.filter(item => item.slug === meta.slug).map(item => <Link key={item.key} className={item.key === followedKey ? 'mine' : ''} to={`/matchday/${item.slug}/${item.teamId}`}>{item.manager}</Link>)}
+      </div></section>)}
     </div>
   </div>;
 }
