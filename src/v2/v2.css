@@ -683,3 +683,25 @@ a.v2-po-game:hover { text-decoration: none; border-color: var(--muted); }
 .v2-cup-match .match-compare th[scope=row] { text-align: left; font-weight: 500; color: var(--muted); }
 .v2-cup-wait { padding: 16px; display: flex; flex-direction: column; gap: 6px; }
 .v2-cup-wait .v2-muted { font-size: 14px; }
+
+/* Bench points */
+.v2-bench { padding: 0; }
+.v2-bench .bn-head { padding: 14px 16px 4px; }
+.v2-bench .bn-head h2 { margin: 0; }
+.v2-bench .bn-totals { display: flex; justify-content: space-between; padding: 0 16px 10px; border-bottom: 1px solid var(--line); }
+.v2-bench .bn-totals > span { display: flex; align-items: baseline; gap: 8px; }
+.v2-bench .bn-who { font-size: 13px; color: var(--muted); }
+.v2-bench .bn-totals strong { font-family: 'Barlow Condensed', Impact, sans-serif; font-size: 26px; font-weight: 800; line-height: 1; }
+.v2-bench ol { list-style: none; margin: 0; padding: 0; }
+.v2-bench li { display: grid; grid-template-columns: minmax(0, 1fr) 36px 36px minmax(0, 1fr); align-items: center; gap: 6px; padding: 9px 16px; font-size: 14px; }
+.v2-bench li.single { grid-template-columns: minmax(0, 1fr) 36px; }
+.v2-bench li + li { border-top: 1px solid var(--line); }
+.v2-bench .bn-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-bench .bn-name.right { text-align: right; }
+.v2-bench .bn-pts { font-family: 'Barlow Condensed', Impact, sans-serif; font-size: 17px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.v2-bench .bn-pts.right { text-align: left; }
+.matchday .finals-note { font-size: 13px; line-height: 1.4; }
+.v2-bench .bn-head h2 { font-family: inherit; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.v2-bench li { grid-template-columns: minmax(0, 1fr) 40px 40px minmax(0, 1fr); }
+.v2-bench .bn-pts { padding-right: 10px; }
+.v2-bench .bn-pts.right { padding: 0 0 0 10px; border-left: 1px solid var(--line); }

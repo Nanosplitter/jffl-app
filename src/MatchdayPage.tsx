@@ -518,20 +518,24 @@ function scoredBench(players: { points: number | null }[]) {
 function BenchRosters({ bench }: { bench: NonNullable<MatchFacts['bench']> }) {
   if (!bench.leftPlayers.length && !bench.rightPlayers.length) return null;
   const total = (value: number | null) => value == null ? '—' : points(value);
-  return <article className="matchday-insight matchday-side-bench">
-    <p className="eyebrow">Bench points</p>
-    <div className="matchday-bench"><span>{bench.leftName}<strong>{total(bench.left)}</strong></span>{bench.rightName && <span>{bench.rightName}<strong>{total(bench.right)}</strong></span>}</div>
-    <div className={`matchday-bench-rosters${bench.rightName ? '' : ' single'}`}>
-      <BenchList name={bench.leftName} players={bench.leftPlayers} />
-      {bench.rightName && <BenchList name={bench.rightName} players={bench.rightPlayers} />}
+  const pts = (value: number | null | undefined) => value == null ? '–' : points(value);
+  const count = Math.max(bench.leftPlayers.length, bench.rightPlayers.length);
+  const two = !!bench.rightName;
+  return <section className="v2-card v2-bench" aria-label="Bench points">
+    <div className="bn-head"><h2 className="v2-kicker">Bench points</h2></div>
+    <div className={`bn-totals${two ? '' : ' single'}`}>
+      <span><span className="bn-who">{bench.leftName}</span><strong>{total(bench.left)}</strong></span>
+      {two && <span className="right"><strong>{total(bench.right)}</strong><span className="bn-who">{bench.rightName}</span></span>}
     </div>
-  </article>;
-}
-
-function BenchList({ name, players }: { name: string; players: { id: string; name: string; points: number | null }[] }) {
-  return <ul aria-label={`${name} bench`}>
-    {players.length ? players.map(player => <li key={player.id}><span>{player.name}</span><strong>{player.points == null ? '—' : points(player.points)}</strong></li>) : <li className="is-empty">None</li>}
-  </ul>;
+    <ol>{Array.from({ length: count }, (_, index) => {
+      const a = bench.leftPlayers[index];
+      const b = two ? bench.rightPlayers[index] : undefined;
+      return <li key={index} className={two ? '' : 'single'}>
+        <span className="bn-name">{a?.name ?? ''}</span><span className="bn-pts">{a ? pts(a.points) : ''}</span>
+        {two && <><span className="bn-pts right">{b ? pts(b.points) : ''}</span><span className="bn-name right">{b?.name ?? ''}</span></>}
+      </li>;
+    })}</ol>
+  </section>;
 }
 
 function pastBoard(starters: RosteredPlayer[], games: Record<string, LiveGame>): PlayerBoard {
