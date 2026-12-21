@@ -95,6 +95,7 @@ export function fallbackBackLabel(pathname: string) {
 
 /** Where a direct visit goes back, when nobody opened this page from inside the site. */
 export function fallbackBackTarget(pathname: string): { to: string; label: string } | null {
+  if (pathname === '/archive/ask' || pathname.startsWith('/archive/ask/t/')) return null;
   const league = pathname.match(/^\/league\/([^/]+)(\/.*)?$/);
   if (league) {
     const name = LEAGUE_NAMES[league[1]];

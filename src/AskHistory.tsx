@@ -1,9 +1,8 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useAccount, useFollowed } from './account';
-import { Check, Copy, RotateCcw, Send, Share, Square, X } from 'lucide-react';
+import { ArrowUp, Check, Copy, Share, Square, X } from 'lucide-react';
 import { trackAsk, trackAskHarder, trackShare } from './analytics';
-import { ArchiveNav } from './ArchiveNav';
 import { usePageLabel } from './BackLink';
 import { AskCardList } from './AskCards';
 import { ChartView, useDarkMode, type ChartHandle } from './AskCharts';
@@ -139,11 +138,6 @@ function CopyForEmail({ question, text, chartIds, cards, summaries, handles, onD
   return <button type="button" className="ask-email-copy" onClick={() => void copy()}><Copy size={15} aria-hidden="true" />Copy</button>;
 }
 
-function LiveNote({ archive }: { archive: Archive }) {
-  const live = archive.live;
-  if (!live) return null;
-  return <p className="source-note">This season as of {asOfLabel(live.asOf)}{live.week ? `, week ${live.week}` : ''}.</p>;
-}
 
 const livePrompt = (archive: Archive): LivePromptInfo | null => archive.live
   ? { season: archive.live.season, week: archive.live.week, asOf: archive.live.asOf, players: archive.live.players.length > 0 }
@@ -576,9 +570,15 @@ export function AskPage() {
   const lastUserIndex = messages.map(message => message.role).lastIndexOf('user');
   const summaries = archive.live?.summaries ?? NO_SUMMARIES;
 
-  return <div className={`ask-page${messages.length ? ' ask-has-thread' : ''}`}>
-    <ArchiveNav />
-    <section className="page-intro"><div><p className="eyebrow">League archive</p><h1>JAI</h1><p className="intro-copy">Ask about 24 seasons of JFFL history{archive.live ? ' and the season in progress' : ''} in your own words. The assistant looks the answer up in the archive, can draw a chart you can adjust, and can check a live public source.</p><LiveNote archive={archive} /></div></section>
+  return <div className={`ask-page v2-jai${messages.length ? ' ask-has-thread' : ''}`}>
+    <div className="v2-jai-head">
+      <h1>JAI</h1>
+      <div className="v2-jai-tools">
+        {account.user && <button type="button" className="v2-pill-button ask-threads-open" aria-expanded={threadsOpen} aria-controls="ask-threads" onClick={() => setThreadsOpen(true)}>Your chats</button>}
+        {messages.length > 0 && account.user && <button type="button" className="v2-pill-button" onClick={() => void shareThread()}>Share chat</button>}
+        {messages.length > 0 && <button type="button" className="v2-pill-button" onClick={reset}>New question</button>}
+      </div>
+    </div>
 
     {unavailable && <p className="notice" role="status">The assistant is not switched on for this site yet. The archive pages and any shared links still work.</p>}
     {mock && <p className="notice" role="status">Local test assistant: canned wording, real archive numbers. It is only available in development.</p>}
@@ -590,22 +590,18 @@ export function AskPage() {
 
     <div className="ask-thread">
       {messages.length === 0 && <div className="ask-empty-state">
-        <h2>Try a question</h2>
-        <p>League numbers come from the archive (2002 to 2025){archive.live ? ' and this season’s league data, which can include games still being played' : ''}. A question about a public fact outside the league can be looked up on Google Search, and the answer lists the source. Questions and those lookups are sent to Google, so please do not include personal details.</p>
         {(archive.live ? [LIVE_STARTERS, ...STARTERS] : STARTERS).map(group => <div key={group.title} className="ask-starter-group">
-          <h3>{group.title}</h3>
+          <h3 className="v2-kicker">{group.title}</h3>
           <div className="ask-starters">{group.items.map(item => <button key={item} type="button" disabled={busy || unavailable} onClick={() => void send(item)}>{item}</button>)}</div>
         </div>)}
+        <p className="v2-jai-privacy">Questions go to Google to answer, so leave out personal details.</p>
       </div>}
 
       {messages.map((message, index) => {
         if (message.role === 'user') return <div key={message.id} className="ask-msg user" ref={index === lastUserIndex ? lastUser : undefined}><div className="ask-bubble-user"><span className="sr-only">You asked: </span>{message.text}</div></div>;
         const question = messages[index - 1]?.text ?? '';
         const streaming = busy && message.id === lastAssistant?.id;
-        return <div key={message.id} className="ask-msg assistant">
-          <div className="ask-msg-head">
-            <span className="ask-label">Archive assistant</span>
-          </div>
+        return <div key={message.id} className="ask-msg assistant"><div className="v2-jai-card">
           {streaming && !message.text && <p className="ask-progress">{note || 'Working'}…</p>}
           {message.text && <Answer text={message.text} links={links} />}
           {!streaming && <WebSources sources={message.webSources} suggestionsHtml={message.searchSuggestions} />}
@@ -621,10 +617,11 @@ export function AskPage() {
             <button type="button" className="ask-think-harder" disabled={busy || unavailable} onClick={() => void thinkHarder(message, question)}>Think harder</button>
             {!account.user && account.configured && <p className="ask-retry-note">Sign in to try this question again with more steps.</p>}
           </div>}
-          {!streaming && message.id === lastAssistant?.id && message.followUps.length > 0 && <div className="ask-chips" aria-label="Suggested follow-up questions">
+          {!streaming && (message.text || message.charts.length > 0) && <div className="ask-actions"><button type="button" className="ask-email-copy" onClick={() => void shareTurn(message, question)}><Share size={15} aria-hidden="true" />Share</button><CopyForEmail question={question} text={message.text} chartIds={message.charts.map(chart => chart.id)} cards={message.cards ?? []} summaries={summaries} handles={chartHandles.current} onDone={setToast} /></div>}
+          </div>
+          {!streaming && message.id === lastAssistant?.id && message.followUps.length > 0 && <div className="ask-chips" aria-label="Suggested follow-up questions"><span className="v2-kicker">Ask next</span>
             {message.followUps.map(item => <button key={item} type="button" disabled={busy} onClick={() => void send(item)}>{item}</button>)}
           </div>}
-          {!streaming && (message.text || message.charts.length > 0) && <div className="ask-actions"><button type="button" className="ask-email-copy" onClick={() => void shareTurn(message, question)}><Share size={15} aria-hidden="true" />Share</button><CopyForEmail question={question} text={message.text} chartIds={message.charts.map(chart => chart.id)} cards={message.cards ?? []} summaries={summaries} handles={chartHandles.current} onDone={setToast} /></div>}
         </div>;
       })}
     </div>
@@ -637,20 +634,12 @@ export function AskPage() {
       <form onSubmit={event => { event.preventDefault(); void send(draft); }}>
         <label className="sr-only" htmlFor="ask-input">Your question</label>
         <textarea id="ask-input" ref={input} value={draft} rows={1} maxLength={MAX_INPUT_CHARS + 50} disabled={unavailable}
-          placeholder={messages.length ? 'Ask a follow-up, or change the chart\u2026' : 'Ask about titles, scores, rivalries, drafts\u2026'}
+          placeholder={messages.length ? 'Ask a follow-up' : 'Ask about any season or rivalry'}
           onChange={event => setDraft(event.target.value)} onKeyDown={onKey} />
         {busy
-          ? <button type="button" className="button" onClick={() => abort.current?.abort()}><Square size={15} aria-hidden="true" />Stop</button>
-          : <button type="submit" className="button" disabled={!draft.trim() || unavailable}><Send size={15} aria-hidden="true" />Ask</button>}
+          ? <button type="button" className="v2-jai-send" aria-label="Stop" onClick={() => abort.current?.abort()}><Square size={16} aria-hidden="true" /></button>
+          : <button type="submit" className="v2-jai-send" aria-label="Ask" disabled={!draft.trim() || unavailable}><ArrowUp size={20} aria-hidden="true" /></button>}
       </form>
-      <div className="ask-composer-meta">
-        <span>Enter to send, Shift+Enter for a new line.</span>
-        {account.user && <button type="button" className="ask-threads-open" aria-expanded={threadsOpen} aria-controls="ask-threads" onClick={() => setThreadsOpen(true)}>Your chats</button>}
-        <span className="ask-composer-actions">
-          {messages.length > 0 && account.user && <button type="button" onClick={() => void shareThread()}>Share chat</button>}
-          {messages.length > 0 && <button type="button" onClick={reset}><RotateCcw size={12} aria-hidden="true" /> New chat</button>}
-        </span>
-      </div>
     </div>
     </div>
     </div>
@@ -693,7 +682,6 @@ export function AskSharePage() {
   const managerKey = built?.session.managers.join('|') ?? '';
   const links = useMemo(() => managerLinks(managerKey ? managerKey.split('|') : []), [managerKey]);
   return <div className="ask-page">
-    <ArchiveNav />
     <section className="page-intro"><div>
       <p className="eyebrow">Shared from JAI</p>
       <h1>{built?.question || 'Shared chart'}</h1>
@@ -836,7 +824,6 @@ export function AskSavedSharePage() {
     navigate('/archive/ask');
   };
   return <div className="ask-page">
-    <ArchiveNav />
     <section className="page-intro"><div>
       <p className="eyebrow">Shared from JAI</p>
       <h1>{frozen?.title || 'Shared chat'}</h1>
