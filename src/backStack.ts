@@ -58,7 +58,7 @@ export function fallbackBackLabel(pathname: string) {
   if (pathname === '/') return 'Home';
   const weekly = pathname.match(/^\/weekly(?:\/(\d+))?$/);
   if (weekly) return weekly[1] ? `Week ${weekly[1]}` : 'Weekly roundup';
-  if (pathname === '/summary' || pathname.startsWith('/summary/')) return 'Standings';
+  if (pathname === '/tables' || pathname.startsWith('/tables/')) return 'Tables';
   if (pathname === '/players' || pathname === '/players/available' || (pathname.startsWith('/players/') && LEAGUE_NAMES[pathname.split('/')[2] ?? ''])) return 'Players';
   if (pathname.startsWith('/players/')) return 'Player';
   if (pathname === '/cups') return 'Cups';
@@ -100,10 +100,9 @@ export function fallbackBackTarget(pathname: string): { to: string; label: strin
   if (league) {
     const name = LEAGUE_NAMES[league[1]];
     if (!name) return { to: '/', label: 'Home' };
-    if (!league[2]) return { to: '/', label: 'All leagues' };
-    return { to: `/league/${league[1]}`, label: name };
+    if (!league[2]) return { to: '/tables', label: 'Tables' };
+    return { to: `/tables/${league[1]}`, label: name };
   }
-  if (/^\/summary\/[^/]+$/.test(pathname)) return { to: '/summary', label: 'Standings' };
   if (pathname.startsWith('/history/')) return { to: '/history', label: 'Trophies & history' };
   if (pathname.startsWith('/players/')) return { to: '/players', label: 'Players' };
   const cup = pathname.match(/^\/cups\/([^/]+)(\/.*)?$/);

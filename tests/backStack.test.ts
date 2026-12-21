@@ -85,8 +85,8 @@ test('a direct visit still has a sensible place to go', () => {
   assert.equal(fallbackBackTarget('/'), null);
   assert.equal(fallbackBackTarget('/weekly'), null);
   assert.equal(fallbackBackTarget('/weekly/4'), null);
-  assert.deepEqual(fallbackBackTarget('/league/premier'), { to: '/', label: 'All leagues' });
-  assert.deepEqual(fallbackBackTarget('/league/premier/match/4-0'), { to: '/league/premier', label: 'Premier League' });
+  assert.deepEqual(fallbackBackTarget('/league/premier'), { to: '/tables', label: 'Tables' });
+  assert.deepEqual(fallbackBackTarget('/league/premier/match/4-0'), { to: '/tables/premier', label: 'Premier League' });
   assert.deepEqual(fallbackBackTarget('/archive/managers/Jeff'), { to: '/archive/managers', label: 'All managers' });
   assert.deepEqual(fallbackBackTarget('/archive/records'), { to: '/archive', label: 'Archive' });
 });

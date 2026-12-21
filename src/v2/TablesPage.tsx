@@ -123,7 +123,6 @@ export function TablesPage() {
           {VIEWS.map(item => <button key={item.id} type="button" aria-pressed={view === item.id} onClick={() => navigate(`/tables/${item.id}`, { replace: true })}>{item.label}</button>)}
         </div>
         {view === 'combined' ? (loaded.length ? <CombinedTable board={board} /> : <p className="v2-empty">Loading…</p>) : data ? <LeagueTable data={data} board={board} /> : <p className="v2-empty">{summaries[view].error ? 'This table is temporarily unavailable.' : 'Loading…'}</p>}
-        {view !== 'combined' && <Link className="v2-link" to={`/league/${view}`}>Full {LEAGUES.find(item => item.slug === view)?.name} page</Link>}
       </div>
       <aside className="v2-stack">
         <h2 className="v2-h2">Cups</h2>

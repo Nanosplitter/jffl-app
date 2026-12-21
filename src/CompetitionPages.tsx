@@ -57,7 +57,7 @@ function useCompetitionData() {
 }
 
 export function SectionNav() {
-  return <nav className="section-nav" aria-label="Season pages"><NavLink to="/summary">Standings</NavLink><NavLink to="/weekly">Weekly roundup</NavLink><NavLink to="/history">Trophies & history</NavLink></nav>;
+  return <nav className="section-nav" aria-label="Season pages"><NavLink to="/tables">Standings</NavLink><NavLink to="/weekly">Weekly roundup</NavLink><NavLink to="/history">Trophies & history</NavLink></nav>;
 }
 
 function UpdateStrip({ data }: { data: SummaryMap }) {
@@ -398,7 +398,7 @@ export function LeagueMatchPage() {
   if (!meta) return <p className="notice">League not found. <Link to="/">All leagues</Link></p>;
   if (!data) return <p className="notice">{summaryState?.error ? 'League data is temporarily unavailable.' : 'Loading league data…'}</p>;
   const matchup = matched;
-  if (!matchup) return <p className="notice">Match not found. <Link to={`/league/${slug}`}>Back to {meta.name}</Link></p>;
+  if (!matchup) return <p className="notice">Match not found. <Link to={`/tables/${slug}`}>Back to {meta.name}</Link></p>;
   const week = weekly?.week ?? data.week;
   const lead = matchup.homeTeamId ?? matchup.awayTeamId;
   if (lead && week <= data.week) {
@@ -534,7 +534,7 @@ export function LeagueStandingsCard({ meta, teams, field, updated, race, error =
   const followed = useFollowed();
   const source = field ?? teams;
   const scoring = scoringGaps(race ?? updated, source);
-  return <section className={`surface season-league ${meta.slug}`}><div className="surface-heading"><h2 className={`league-label ${meta.slug}`}><Link to={`/league/${meta.slug}`}>{meta.name}</Link></h2>{updated && <Fresh data={updated} error={error} />}</div><div className="table-scroll" tabIndex={0} role="region" aria-label={`${meta.name} detailed standings`}><table className="commissioner-table"><thead><tr><th>#</th><th>Manager / team</th><th>Record</th><th className="outlook race-start" title="Promotion, safety, and demotion with the games still left">Outlook</th><th className="outlook" title="Playoff spot with the games still left">Playoff</th><th>Points</th><th title="Points back of the most-points leader">Pts back</th><th>Per week</th><th>P. Against</th><th title="Places moved since the previous completed week">Week Δ</th></tr></thead><tbody>{teams.map(team=>{
+  return <section className={`surface season-league ${meta.slug}`}><div className="surface-heading"><h2 className={`league-label ${meta.slug}`}><Link to={`/tables/${meta.slug}`}>{meta.name}</Link></h2>{updated && <Fresh data={updated} error={error} />}</div><div className="table-scroll" tabIndex={0} role="region" aria-label={`${meta.name} detailed standings`}><table className="commissioner-table"><thead><tr><th>#</th><th>Manager / team</th><th>Record</th><th className="outlook race-start" title="Promotion, safety, and demotion with the games still left">Outlook</th><th className="outlook" title="Playoff spot with the games still left">Playoff</th><th>Points</th><th title="Points back of the most-points leader">Pts back</th><th>Per week</th><th>P. Against</th><th title="Places moved since the previous completed week">Week Δ</th></tr></thead><tbody>{teams.map(team=>{
     const profile=managerFor(meta.slug,team.id);
     const on = isFollowedTeam(followed, meta.slug, team.id);
     const rank=team.rank;
@@ -1057,7 +1057,7 @@ function SeasonRaces({ data }: { data: SummaryMap }) {
         const row = summary && leader ? regularSeason(summary).find(item => item.teamId === leader.id && item.games > 0) : undefined;
         const done = (summary?.completedWeeks ?? 0) >= 14;
         const week = summary?.completedWeeks || summary?.week || 0;
-        return <RaceCard key={meta.slug} league={meta.slug} href="/summary"
+        return <RaceCard key={meta.slug} league={meta.slug} href="/tables"
           logoUrl={leader ? teamLogo(data, meta.slug, leader.id) : null}
           kicker={meta.name}
           name={leader ? managerFor(meta.slug, leader.id)?.manager ?? 'Team' : 'No scores yet'}
@@ -1071,7 +1071,7 @@ function SeasonRaces({ data }: { data: SummaryMap }) {
       <div className="trophy-row">{LEAGUES.map(meta => {
         const summary = data[meta.slug];
         const leader = summary ? regularSeason(summary).filter(item => item.games > 0).sort((a, b) => b.points - a.points)[0] : undefined;
-        return <RaceCard key={meta.slug} league={meta.slug} href="/summary"
+        return <RaceCard key={meta.slug} league={meta.slug} href="/tables"
           logoUrl={leader ? teamLogo(data, meta.slug, leader.teamId) : null}
           kicker={meta.name}
           name={leader ? managerFor(meta.slug, leader.teamId)?.manager ?? 'Team' : 'No scores yet'}
@@ -1086,7 +1086,7 @@ function SeasonRaces({ data }: { data: SummaryMap }) {
         const winner = summary?.teams.find(team => team.finalStanding === 1);
         const started = (summary?.completedWeeks ?? 0) >= 14;
         const name = winner ? managerFor(meta.slug, winner.id)?.manager ?? 'Team' : null;
-        return <RaceCard key={meta.slug} league={meta.slug} href={`/league/${meta.slug}`}
+        return <RaceCard key={meta.slug} league={meta.slug} href={`/tables/${meta.slug}`}
           logoUrl={winner ? teamLogo(data, meta.slug, winner.id) : null}
           kicker={meta.name}
           name={name ?? (started ? 'Bracket pending' : 'Not started')}

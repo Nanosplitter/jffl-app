@@ -79,7 +79,7 @@ test('a discord turn is plain text, a card line, a chart image, and the history 
   assert.deepEqual(turn.followUps, ['Who is second?']);
   assert.equal(turn.cards.length, 1);
   assert.match(turn.cards[0].facts, /Premier League/);
-  assert.equal(turn.cards[0].url.startsWith('https://example.test/league/premier'), true);
+  assert.equal(turn.cards[0].url.startsWith('https://example.test/tables/premier'), true);
   assert.equal(turn.charts.length, 1);
   assert.equal(turn.charts[0].title, 'Titles');
   assert.equal(Buffer.from(turn.charts[0].png, 'base64').subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
