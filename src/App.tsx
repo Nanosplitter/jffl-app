@@ -384,10 +384,10 @@ function PlayerPage() {
         </div>
       </header>
       <div className="v2-card v2-player-stats">
-        <div><span className="v2-kicker">Week</span><strong>{points(shown.weekPoints)}</strong></div>
+        <div><span className="v2-kicker">Week pts</span><strong>{points(shown.weekPoints)}</strong></div>
         <div><span className="v2-kicker">Projected</span><strong>{points(shown.projectedPoints)}</strong></div>
-        <div><span className="v2-kicker">Season</span><strong>{points(shown.seasonPoints)}</strong></div>
-        <div><span className="v2-kicker">Average</span><strong>{points(shown.averagePoints)}</strong></div>
+        <div><span className="v2-kicker">Season pts</span><strong>{points(shown.seasonPoints)}</strong></div>
+        <div><span className="v2-kicker">Avg pts</span><strong>{points(shown.averagePoints)}</strong></div>
       </div>
     </>;
   };

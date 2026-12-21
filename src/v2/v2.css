@@ -854,3 +854,5 @@ a.v2-po-game:hover { text-decoration: none; border-color: var(--muted); }
 :root .v2-jai-shared .ask-thread { padding-bottom: 24px; }
 .v2-po-chance { font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; min-width: 38px; text-align: right; }
 .v2-po-chance.ahead { color: var(--text); }
+.v2-player-stats .v2-kicker { white-space: nowrap; font-size: 11px; letter-spacing: .03em; }
+@media (max-width: 380px) { .v2-player-stats > div { padding: 10px 8px; } .v2-player-stats .v2-kicker { font-size: 10px; } }
