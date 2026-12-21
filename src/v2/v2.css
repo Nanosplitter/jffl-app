@@ -670,3 +670,16 @@ a.v2-po-game:hover { text-decoration: none; border-color: var(--muted); }
 .v2-playoff-banner > span:last-child { font-size: 22px; color: var(--muted); }
 .v2-hero .hero-club { white-space: normal; }
 .v2-po-trophy span { font-size: 14px; }
+
+/* Cup match */
+.v2-cup-match { display: flex; flex-direction: column; gap: 12px; max-width: 760px; }
+@media (min-width: 900px) { .v2-cup-match { margin-inline: auto; } }
+.v2-cup-match .match-stats { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 4px 16px; margin: 0; }
+:root[data-theme=dark] .v2-cup-match .match-stats { border-color: transparent; }
+.v2-cup-match .match-compare { width: 100%; table-layout: fixed; }
+.v2-cup-match .match-compare th, .v2-cup-match .match-compare td { padding: 10px 0; font-size: 14px; }
+.v2-cup-match .match-compare td { text-align: right; font-variant-numeric: tabular-nums; }
+.v2-cup-match .match-compare thead th { text-align: right; font-size: 12px; color: var(--muted); font-weight: 600; }
+.v2-cup-match .match-compare th[scope=row] { text-align: left; font-weight: 500; color: var(--muted); }
+.v2-cup-wait { padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.v2-cup-wait .v2-muted { font-size: 14px; }

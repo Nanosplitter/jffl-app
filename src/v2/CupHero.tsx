@@ -36,7 +36,7 @@ function HeroSide({ data, side, align }: { data: SummaryMap; side: CupMatch['a']
   </div>;
 }
 
-function CupMatchHero({ cupId, round, match, data, final }: { cupId: CupId; round: CupRound; match: CupMatch; data: SummaryMap; final: boolean }) {
+export function CupMatchHero({ cupId, round, match, data, final, odds, linked = true }: { cupId: CupId; round: CupRound; match: CupMatch; data: SummaryMap; final: boolean; odds?: { left: number; right: number } | null; linked?: boolean }) {
   const a = match.a.total;
   const b = match.b.total;
   const leading = a != null && b != null ? a > b ? 'a' : b > a ? 'b' : null : null;
@@ -45,7 +45,7 @@ function CupMatchHero({ cupId, round, match, data, final }: { cupId: CupId; roun
   const status = match.status === 'live' ? <span className="v2-live"><span aria-hidden="true" />Live</span>
     : <span className="v2-kicker">{match.status === 'final' ? 'Final' : match.status === 'tied' ? 'Old fashioned duel' : match.status === 'waiting' ? 'Upcoming' : ''}</span>;
   return <article className="v2-hero v2-cup-hero">
-    <Link className="hero-link" to={`/cups/${cupId}/match/${match.id}`} aria-label={`${round.name}: ${match.a.participant?.manager ?? 'TBD'} ${points(a)}, ${match.b.participant?.manager ?? 'TBD'} ${points(b)}`} />
+    {linked && <Link className="hero-link" to={`/cups/${cupId}/match/${match.id}`} aria-label={`${round.name}: ${match.a.participant?.manager ?? 'TBD'} ${points(a)}, ${match.b.participant?.manager ?? 'TBD'} ${points(b)}`} />}
     <div className="hero-head"><span className="v2-kicker">{round.name} · {weekText(match.weeks)}</span>{status}</div>
     <div className="hero-score">
       <HeroSide data={data} side={match.a} align="left" />
@@ -58,6 +58,10 @@ function CupMatchHero({ cupId, round, match, data, final }: { cupId: CupId; roun
     {(chipFor(match.a) || chipFor(match.b)) && <div className="v2-cup-chips">
       <span>{chipFor(match.a) && <span className="v2-chip">{chipFor(match.a)}</span>}</span>
       <span>{chipFor(match.b) && <span className="v2-chip">{chipFor(match.b)}</span>}</span>
+    </div>}
+    {odds && <div className="hero-chance">
+      <div className="hero-chance-text"><span>{odds.left}% to advance</span><span className="v2-muted">{odds.right}%</span></div>
+      <div className="v2-bar" role="img" aria-label={`Chance to advance ${odds.left} to ${odds.right}`}><span className="lead" style={{ width: `${odds.left}%` }} /><span style={{ width: `${odds.right}%` }} /></div>
     </div>}
     {match.weeks.length > 1 && <ul className="v2-cup-legs">
       {match.weeks.map((week, index) => {

@@ -29,7 +29,9 @@ import { finalsNote } from './finalsRematch';
 import { useFinishedSeriesGames } from './useSeriesGames';
 import { roundSlug } from './sharePaths';
 import { weeklyWeek } from './weeklyPath';
-import { CupHero, CupTabs } from './v2/CupHero';
+import { CupHero, CupMatchHero, CupTabs } from './v2/CupHero';
+import { MirroredStarters } from './v2/Starters';
+import { playerBoard } from './matchday';
 import { TeamLogo } from './v2/TeamPage';
 
 const matchUrl = (cupId: string, matchId: string) => `/cups/${cupId}/match/${matchId}`;
@@ -335,36 +337,38 @@ export function CupMatchPage() {
   const chance = fromLive ?? (openMatch && !rosterPending ? cupMatchChance(match, data, players) : null);
   const odds = chance && chance !== 'level' ? chance : null;
   const oddsLabel = odds ? `${left.title} has a ${odds.left} percent chance to advance. ${right.title} has a ${odds.right} percent chance to advance. Finished weeks count as played. Each starter still to play uses an ESPN projection, widened by that player's weekly range.` : '';
-  return <div className="match-sheet">
-    <section className="page-intro"><div><p className="eyebrow">{cup.name.toUpperCase()} <span>/</span> {round.name.toUpperCase()} <span>/</span> MATCH {index + 1}</p><h1>{match.status === 'bye' ? <span className={leagueInk(left.participant?.slug ?? right.participant?.slug)}><RankMark value={(left.participant ? left : right).seed} />{heading}</span> : <><span className={leagueInk(left.participant?.slug)}><RankMark value={left.seed} />{sideTitle(match.a)}</span> vs <span className={leagueInk(right.participant?.slug)}><RankMark value={right.seed} />{sideTitle(match.b)}</span></>}</h1><p className="intro-copy">{match.status === 'bye' ? status : <>{weekPhrase(match.weeks)} · {status}{match.winner ? <> · <span className={leagueInk(match.winner.slug)}>{match.winner.manager}</span> advances</> : null}</>}</p></div></section>
-    <UpdateStrip data={data} />
-    {match.status === 'bye' ? <p className="source-note">{sideTitle(match.a.participant ? match.a : match.b)} has a bye in {round.name} and advances.</p> : <>
-      <article className="match-board" aria-label={heading}>
-        <div className="match-board-row">
-          <MatchIdentity participant={left.participant} team={left.team} seed={left.seed} title={left.title} align="left" />
-          <div className="match-center-score"><strong className={left.leading ? 'leading' : ''}>{points(match.a.total)}</strong><span aria-hidden="true">–</span><strong className={right.leading ? 'leading' : ''}>{points(match.b.total)}</strong></div>
-          <MatchIdentity participant={right.participant} team={right.team} seed={right.seed} title={right.title} align="right" />
-        </div>
-        {odds ? <div className="cup-odds"><p className="cup-odds-read"><span className={odds.left > odds.right ? 'favored' : ''}>{odds.left}%</span><span className={odds.right > odds.left ? 'favored' : ''}>{odds.right}%</span></p><div className="win-bar" role="img" aria-label={oddsLabel}><span className={odds.left > odds.right ? 'favored' : ''} style={{ width: `${odds.left}%` }} /><span className={odds.right > odds.left ? 'favored' : ''} style={{ width: `${odds.right}%` }} /></div><p className="cup-odds-note">{fromLive ? 'Chance to advance from the live projection and the starters still playing. Finished weeks count as played.' : 'Chance to advance from the starters still to play. Finished weeks count as played. Each remaining projection is widened by that player’s weekly range.'}</p></div> : chance === 'level' ? <p className="cup-odds-note">Both lineups are done and the match is level.</p> : share && <div className="win-bar" role="img" aria-label={`${left.title} ${share.away} percent of the scored points. ${right.title} ${share.home} percent.`}><span className={share.away > share.home ? 'favored' : ''} style={{ width: `${share.away}%` }} /><span className={share.home > share.away ? 'favored' : ''} style={{ width: `${share.home}%` }} /></div>}
-      </article>
+  const now = Date.now();
+  return <div className="v2-page v2-cup-match">
+    <div className="v2-match-head"><span className="v2-kicker">{cup.name} · {round.name}</span></div>
+    {match.status === 'bye' ? <p className="v2-empty">{sideTitle(match.a.participant ? match.a : match.b)} has a bye in {round.name} and advances.</p> : <>
+      <CupMatchHero cupId={cup.id} round={round} match={match} data={data} final={round === cup.rounds.at(-1)} odds={odds} linked={false} />
+      {chance === 'level' && <p className="v2-muted">Both lineups are done and the match is level.</p>}
       <section className="match-stats" aria-label="Score and season comparison">
         <table className="match-compare"><caption className="sr-only">Score and season comparison</caption><thead><tr><th scope="col"><span className="sr-only">Stat</span></th><th scope="col">{left.title}</th><th scope="col">{right.title}</th></tr></thead><tbody>
-          {match.weeks.map((week, legIndex) => <tr key={week}><th scope="row">Week {week}{match.replay && week === match.weeks.at(-1) ? ' · replay' : ''}</th><td>{points(match.a.legs[legIndex])}</td><td>{points(match.b.legs[legIndex])}</td></tr>)}
-          {match.weeks.length > 1 && <tr className="match-total"><th scope="row">Cup total</th><td>{points(match.a.total)}</td><td>{points(match.b.total)}</td></tr>}
+          {match.weeks.length === 1 && <tr><th scope="row">Week {match.weeks[0]}</th><td>{points(match.a.legs[0])}</td><td>{points(match.b.legs[0])}</td></tr>}
           <tr><th scope="row">Record</th><td>{left.team ? record(left.team) : '—'}</td><td>{right.team ? record(right.team) : '—'}</td></tr>
           <tr><th scope="row">Avg / week</th><td>{points(weeklyAverage(left.team))}</td><td>{points(weeklyAverage(right.team))}</td></tr>
           <tr><th scope="row">League rank</th><td>{left.team?.rank != null ? `#${left.team.rank}` : '—'}</td><td>{right.team?.rank != null ? `#${right.team.rank}` : '—'}</td></tr>
         </tbody></table>
       </section>
-      {match.weeks.map(week => <section className="match-lineups" key={week} aria-label={`Week ${week} starters`}><h2>Week {week} starters</h2><StarterCompare week={week} sides={([match.a, match.b] as const).map(side => {
-        const participant = side.participant;
-        const roster = participant ? rosters[participant.slug] : null;
-        const current = participant ? data[participant.slug]?.week === week : false;
-        const historical = !current && participant && roster?.data ? historicalStarters(roster.data.weeklyLineups, participant.teamId, week, roster.data.players) : null;
-        const players = current && roster?.data ? startersFor(roster.data.players, participant!.teamId) : historical ?? [];
-        const message = !participant ? 'Opponent is not set yet.' : roster?.loading && !roster.data ? 'Loading starters…' : roster?.error && !roster.data ? 'Starter list is unavailable.' : !current && historical === null ? 'Starter scores for this week are not in the latest snapshot yet.' : players.length ? null : 'No starters in this snapshot.';
-        return { title: sideTitle(side), mark: side.participant ? (cupId === 'jffl' ? side.participant.jfflSeed : side.participant.leagueSeed) : null, players, message, scoring: participant ? data[participant.slug]?.scoring : undefined };
-      })} /></section>)}
+      {match.weeks.map(week => {
+        const side = (key: 'a' | 'b') => {
+          const participant = match[key].participant;
+          const roster = participant ? rosters[participant.slug] : null;
+          if (!participant || !roster?.data) return null;
+          const current = data[participant.slug]?.week === week;
+          const starters = current ? startersFor(roster.data.players, participant.teamId) : historicalStarters(roster.data.weeklyLineups, participant.teamId, week, roster.data.players);
+          if (!starters?.length) return null;
+          const games = current ? live[participant.slug]?.data?.games ?? {} : {};
+          const board = playerBoard(starters, games, now, week);
+          return [...board.playing, ...board.yet.flatMap(group => group.players), ...board.bye, ...board.done];
+        };
+        const a = side('a');
+        const b = side('b');
+        const title = `Week ${week} starters`;
+        if (!a && !b) return <section key={week} className="v2-card v2-cup-wait"><h2 className="v2-h2">{title}</h2><p className="v2-muted">{lineupSlugs.some(slug => rosters[slug as LeagueSlug]?.loading) ? 'Loading starters…' : `Lineups show here once week ${week} starts.`}</p></section>;
+        return <MirroredStarters key={week} title={title} left={a ?? []} right={b ?? []} leftName={sideTitle(match.a)} rightName={sideTitle(match.b)} leftScoring={match.a.participant ? data[match.a.participant.slug]?.scoring ?? [] : []} rightScoring={match.b.participant ? data[match.b.participant.slug]?.scoring ?? [] : []} />;
+      })}
     </>}
   </div>;
 }
