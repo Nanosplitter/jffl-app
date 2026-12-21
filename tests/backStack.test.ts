@@ -76,7 +76,7 @@ test('fallback names follow the route', () => {
   assert.equal(fallbackBackLabel('/archive/records'), 'Record book');
   assert.equal(fallbackBackLabel('/archive/records/jffl'), 'Record book');
   assert.equal(fallbackBackLabel('/archive/rivals/SeanT/Wayne'), 'SeanT vs Wayne');
-  assert.equal(fallbackBackLabel('/history/cup'), 'JFFL Cup history');
+  assert.equal(fallbackBackLabel('/history/cup'), 'Trophies');
   assert.equal(fallbackBackLabel('/players/premier'), 'Players');
   assert.equal(fallbackBackLabel('/cups/jffl/round/round-2'), 'JFFL Cup round');
 });

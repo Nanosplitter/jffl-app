@@ -62,8 +62,8 @@ export function fallbackBackLabel(pathname: string) {
   if (pathname === '/players' || pathname === '/players/available' || (pathname.startsWith('/players/') && LEAGUE_NAMES[pathname.split('/')[2] ?? ''])) return 'Players';
   if (pathname.startsWith('/players/')) return 'Player';
   if (pathname === '/cups') return 'Cups';
-  if (pathname.startsWith('/history/cup')) return 'JFFL Cup history';
-  if (pathname === '/history' || pathname.startsWith('/history/')) return 'Trophies & history';
+  if (pathname.startsWith('/history/cup')) return 'Trophies';
+  if (pathname === '/history' || pathname.startsWith('/history/')) return 'Trophies';
   if (pathname.startsWith('/archive/records')) return 'Record book';
   const rivals = pathname.match(/^\/archive\/rivals\/([^/]+)\/([^/]+)$/);
   if (rivals) return `${decodeURIComponent(rivals[1])} vs ${decodeURIComponent(rivals[2])}`;
@@ -103,7 +103,7 @@ export function fallbackBackTarget(pathname: string): { to: string; label: strin
     if (!league[2]) return { to: '/tables', label: 'Tables' };
     return { to: `/tables/${league[1]}`, label: name };
   }
-  if (pathname.startsWith('/history/')) return { to: '/history', label: 'Trophies & history' };
+  if (pathname.startsWith('/history/')) return { to: '/history', label: 'Trophies' };
   if (pathname.startsWith('/players/')) return { to: '/players', label: 'Players' };
   const cup = pathname.match(/^\/cups\/([^/]+)(\/.*)?$/);
   if (cup) {

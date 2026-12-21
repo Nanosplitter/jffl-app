@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, ArrowUpRight, Trophy, Search, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, Trophy, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { FollowedNote, useFollowed } from './account';
 import { trackPage } from './analytics';
 import { useLive, useRosters, useSummaries } from './data';
@@ -8,9 +8,6 @@ import { isFollowedName, isFollowedTeam } from './follow';
 import { LEAGUES, type LeagueSlug, type LeagueSummary, type RosteredPlayer, type Team } from './types';
 import { MANAGERS, TIMELINE, leagueInk, leagueOfManager, managerFor, type ManagerReference } from './reference';
 import { RankMark, cupSeed } from './RankMark';
-import { ArchiveChart, useDarkMode } from './history/ArchiveChart';
-import { chartTheme, horizontalBars } from './history/archiveCharts';
-import { esc } from './history/chartKit';
 import { buildCup, matchupProjection, playoffOutlook, projectionUpset, provisionalZone, regularSeason, roundScoreAverage, scoringGaps, seasonOutlook, type CupId, type CupMatch, type SummaryMap } from './competitions';
 import { byeWeek, pendingPlayLabel } from './byeWeeks';
 import { kickoffLabel } from './kickoff';
@@ -972,35 +969,6 @@ export function WeeklyPage() {
   </div>;
 }
 
-function HistoryBoard({ rows, view }: { rows: ManagerReference[]; view: 'trophies' | 'cup' }) {
-  const dark = useDarkMode();
-  const option = useMemo(() => {
-    const { theme } = chartTheme(dark);
-    const leagueName = (slug: string) => LEAGUES.find(meta => meta.slug === slug)?.name ?? slug;
-    const colorAt = (slug: string) => theme.palette[slug === 'premier' ? 0 : slug === 'championship' ? 1 : 2];
-    return horizontalBars(dark, rows.map(item => `${item.manager}`), rows.map(item => {
-      if (view === 'cup') {
-        const decided = item.cupWins + item.cupLosses;
-        const win = decided ? Math.round(item.cupWins / decided * 1000) / 10 : 0;
-        return {
-          value: win, color: colorAt(item.slug), url: teamUrl(item.slug, item.teamId),
-          tip: `<b>${esc(item.manager)}</b> · ${esc(leagueName(item.slug))}<br/>${item.cupRank ? `All-time rank ${item.cupRank}` : 'Rookie'} · avg finish ${item.cupRank ? item.cupAverageFinish : '—'}<br/>${item.cupWins}–${item.cupLosses}${decided ? ` · ${win}%` : ''}<br/>${item.cupTitles} cup titles · 2026 seed ${item.jfflSeed}`,
-        };
-      }
-      const rate = item.seasons > 1 ? Math.round(item.trophies / (item.seasons - 1) * 10) / 10 : null;
-      return {
-        value: item.trophies, color: colorAt(item.slug), url: teamUrl(item.slug, item.teamId),
-        tip: `<b>${esc(item.manager)}</b> · ${esc(leagueName(item.slug))}<br/>${item.trophies} trophies · ${item.finals} finals<br/>2025: ${item.trophies2025} · 2021+: ${item.trophies2021} · 2013+: ${item.trophies2013}<br/>${item.seasons} seasons${rate === null ? '' : ` · ${rate} per season`}`,
-      };
-    }), { max: view === 'cup' ? 100 : undefined, visible: 14 });
-  }, [dark, rows, view]);
-  if (!rows.length) return null;
-  const summary = view === 'cup'
-    ? `JFFL Cup win percentage for ${rows.length} managers.`
-    : `All-time trophies for ${rows.length} managers. Bar color is the league.`;
-  return <ArchiveChart option={option} summary={summary} height={Math.min(560, Math.max(240, 48 + Math.min(rows.length, 14) * 32))} />;
-}
-
 function moveUp(slug: LeagueSlug) {
   if (slug === 'championship') return 'Premier';
   if (slug === 'league-one') return 'Championship';
@@ -1011,90 +979,73 @@ function teamLogo(data: SummaryMap, slug: LeagueSlug, teamId: string) {
   return data[slug]?.teams.find(team => team.id === teamId)?.logoUrl;
 }
 
-function RaceCard({ league, href, logoUrl, kicker, name, stat, unit, when, up }: {
-  league: 'jffl' | LeagueSlug; href: string; logoUrl?: string | null; kicker: string; name: string; stat?: string; unit?: string; when?: string; up?: string | null;
-}) {
-  return <Link className="trophy-race" data-league={league} to={href}>
-    {logoUrl && <img className="trophy-logo" src={logoUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} />}
-    <span className="trophy-copy">
-      <span className="eyebrow">{kicker}</span>
-      <strong className={leagueInk(name ? leagueOfManager(name) : null)}>{name}</strong>
-      {up && <span className="trophy-up">To {up}</span>}
-    </span>
-    {when ? <span className="trophy-when">{when}</span> : <span className="trophy-stat">{stat}{unit && <small>{unit}</small>}</span>}
-  </Link>;
-}
-
 function seasonRecord(row: { wins: number; losses: number; ties: number }) {
   return `${row.wins}–${row.losses}${row.ties ? `–${row.ties}` : ''}`;
 }
 
+function RaceRow({ slug, href, logoUrl, kicker, name, stat, unit, chip, won, pending }: {
+  pending?: boolean; slug: 'jffl' | LeagueSlug; href: string; logoUrl?: string | null; kicker: string; name: string; stat?: string; unit?: string; chip?: string | null; won?: boolean;
+}) {
+  return <Link className="v2-race" to={href}>
+    {pending ? <span className="v2-logo v2-race-pending" aria-hidden="true" style={{ width: 36, height: 36, borderRadius: 18 }}><Trophy size={16} /></span> : <TeamLogo team={{ name, logoUrl: logoUrl ?? null }} size={36} />}
+    <span className="v2-race-copy">
+      <span className={`v2-kicker league ${slug}`}>{kicker}</span>
+      <strong>{name}</strong>
+      {chip && <span className={won ? 'v2-chip solid' : 'v2-chip'}>{chip}</span>}
+    </span>
+    <span className="v2-race-stat"><strong>{stat}</strong>{unit && <small>{unit}</small>}</span>
+  </Link>;
+}
+
 function SeasonRaces({ data }: { data: SummaryMap }) {
-  return <section className="trophy-races" aria-labelledby="season-races">
-    <header className="trophy-intro">
-      <h2 id="season-races">This season</h2>
-      <p>Leaders so far. The name becomes the champion once that race is finished.</p>
-    </header>
-    <div className="trophy-group">
-      <header className="trophy-group-head"><h3>Cups</h3><p>Knockout brackets</p></header>
-      <div className="trophy-row trophy-row-4">{CUP_IDS.map(id => {
-        const cup = buildCup(id, data);
-        const champion = cup.champion;
-        return <RaceCard key={id} league={id} href={`/cups/${id}`}
-          logoUrl={champion ? teamLogo(data, champion.slug, champion.teamId) : null}
-          kicker={champion ? 'Champion' : 'In progress'}
-          name={champion ? champion.manager : cup.name}
-          stat={champion ? 'Won' : undefined}
-          when={champion ? undefined : id === 'jffl' ? 'Weeks 15–16 final' : 'Week 11 final'}
-          up={id === 'jffl' ? 'Premier' : null} />;
-      })}</div>
-    </div>
-    <div className="trophy-group">
-      <header className="trophy-group-head"><h3>Best record</h3><p>Season title</p></header>
-      <div className="trophy-row">{LEAGUES.map(meta => {
-        const summary = data[meta.slug];
-        const leader = summary?.teams.slice().sort((a, b) => (a.regularSeasonRank ?? a.rank ?? 99) - (b.regularSeasonRank ?? b.rank ?? 99))[0];
-        const row = summary && leader ? regularSeason(summary).find(item => item.teamId === leader.id && item.games > 0) : undefined;
-        const done = (summary?.completedWeeks ?? 0) >= 14;
-        const week = summary?.completedWeeks || summary?.week || 0;
-        return <RaceCard key={meta.slug} league={meta.slug} href="/tables"
-          logoUrl={leader ? teamLogo(data, meta.slug, leader.id) : null}
-          kicker={meta.name}
-          name={leader ? managerFor(meta.slug, leader.id)?.manager ?? 'Team' : 'No scores yet'}
-          stat={row ? seasonRecord(row) : '—'}
-          unit={row ? done ? 'champion' : `week ${week || '—'}` : undefined}
-          up={moveUp(meta.slug)} />;
-      })}</div>
-    </div>
-    <div className="trophy-group">
-      <header className="trophy-group-head"><h3>Most points</h3><p>Scoring title</p></header>
-      <div className="trophy-row">{LEAGUES.map(meta => {
-        const summary = data[meta.slug];
-        const leader = summary ? regularSeason(summary).filter(item => item.games > 0).sort((a, b) => b.points - a.points)[0] : undefined;
-        return <RaceCard key={meta.slug} league={meta.slug} href="/tables"
-          logoUrl={leader ? teamLogo(data, meta.slug, leader.teamId) : null}
-          kicker={meta.name}
-          name={leader ? managerFor(meta.slug, leader.teamId)?.manager ?? 'Team' : 'No scores yet'}
-          stat={leader ? points(leader.points) : '—'}
-          unit={leader ? 'points' : undefined} />;
-      })}</div>
-    </div>
-    <div className="trophy-group">
-      <header className="trophy-group-head"><h3>Superbowl</h3><p>Playoff after week 14</p></header>
-      <div className="trophy-row">{LEAGUES.map(meta => {
-        const summary = data[meta.slug];
-        const winner = summary?.teams.find(team => team.finalStanding === 1);
-        const started = (summary?.completedWeeks ?? 0) >= 14;
-        const name = winner ? managerFor(meta.slug, winner.id)?.manager ?? 'Team' : null;
-        return <RaceCard key={meta.slug} league={meta.slug} href={`/tables/${meta.slug}`}
-          logoUrl={winner ? teamLogo(data, meta.slug, winner.id) : null}
-          kicker={meta.name}
-          name={name ?? (started ? 'Bracket pending' : 'Not started')}
-          stat={name ? 'Won' : 'Top 8'}
-          up={moveUp(meta.slug)} />;
-      })}</div>
-    </div>
-  </section>;
+  return <div className="v2-trophy-grid">
+    <section className="v2-card v2-list" aria-label="Cups"><h2 className="v2-card-title">Cups</h2>{CUP_IDS.map(id => {
+      const cup = buildCup(id, data);
+      const champion = cup.champion;
+      return <RaceRow key={id} slug={id === 'jffl' ? 'jffl' : id as LeagueSlug} href={`/cups/${id}`}
+        logoUrl={champion ? teamLogo(data, champion.slug, champion.teamId) : null}
+        kicker={cup.name}
+        name={champion ? champion.manager : 'In progress'}
+        stat={champion ? 'Won' : id === 'jffl' ? 'Wk 15–16' : 'Wk 11'}
+        unit={champion ? undefined : 'final'}
+        chip={id === 'jffl' ? champion ? 'Up to Premier' : 'Winner goes to Premier' : null} won={!!champion} pending={!champion} />;
+    })}</section>
+    <section className="v2-card v2-list" aria-label="Superbowl"><h2 className="v2-card-title">Superbowl</h2>{LEAGUES.map(meta => {
+      const summary = data[meta.slug];
+      const winner = summary?.teams.find(team => team.finalStanding === 1);
+      const started = (summary?.completedWeeks ?? 0) >= 14;
+      const name = winner ? managerFor(meta.slug, winner.id)?.manager ?? 'Team' : null;
+      const up = moveUp(meta.slug);
+      return <RaceRow key={meta.slug} slug={meta.slug} href={`/playoffs/${meta.slug}`}
+        logoUrl={winner ? teamLogo(data, meta.slug, winner.id) : null}
+        kicker={meta.name}
+        name={name ?? (started ? 'Playoffs on' : 'Not started')}
+        stat={name ? 'Won' : 'Top 8'}
+        chip={up ? name ? `Up to ${up}` : `Winner goes to ${up}` : null} won={!!name} pending={!name} />;
+    })}</section>
+    <section className="v2-card v2-list" aria-label="Best record"><h2 className="v2-card-title">Best record</h2>{LEAGUES.map(meta => {
+      const summary = data[meta.slug];
+      const leader = summary?.teams.slice().sort((a, b) => (a.regularSeasonRank ?? a.rank ?? 99) - (b.regularSeasonRank ?? b.rank ?? 99))[0];
+      const row = summary && leader ? regularSeason(summary).find(item => item.teamId === leader.id && item.games > 0) : undefined;
+      const done = (summary?.completedWeeks ?? 0) >= 14;
+      return <RaceRow key={meta.slug} slug={meta.slug} href={`/tables/${meta.slug}`}
+        logoUrl={leader ? teamLogo(data, meta.slug, leader.id) : null}
+        kicker={meta.name}
+        name={leader ? managerFor(meta.slug, leader.id)?.manager ?? 'Team' : 'No scores yet'}
+        stat={row ? seasonRecord(row) : '—'}
+        unit={row && !done ? 'leading' : undefined} />;
+    })}</section>
+    <section className="v2-card v2-list" aria-label="Most points"><h2 className="v2-card-title">Most points</h2>{LEAGUES.map(meta => {
+      const summary = data[meta.slug];
+      const leader = summary ? regularSeason(summary).filter(item => item.games > 0).sort((a, b) => b.points - a.points)[0] : undefined;
+      return <RaceRow key={meta.slug} slug={meta.slug} href={`/tables/${meta.slug}`}
+        logoUrl={leader ? teamLogo(data, meta.slug, leader.teamId) : null}
+        kicker={meta.name}
+        name={leader ? managerFor(meta.slug, leader.teamId)?.manager ?? 'Team' : 'No scores yet'}
+        stat={leader ? points(leader.points) : '—'}
+        unit={leader ? 'pts' : undefined} />;
+    })}</section>
+  </div>;
 }
 
 export function HistoryPage() {
@@ -1103,22 +1054,38 @@ export function HistoryPage() {
   const navigate = useNavigate();
   const view = pathname.includes('/history/cup') ? 'cup' : 'trophies';
   const league = LEAGUES.some(meta => meta.slug === leagueParam) ? leagueParam! : 'all';
-  usePageLabel(view === 'cup' ? 'JFFL Cup history' : 'Trophies & history');
-  const { data }=useCompetitionData();
-  const [search,setSearch]=useState('');
-  const [sort,setSort]=useState<'default'|'manager'>('default');
+  usePageLabel("This season's trophies");
+  const { data } = useCompetitionData();
+  const [search, setSearch] = useState('');
   if (leagueParam && league === 'all') return <Navigate to={view === 'cup' ? '/history/cup' : '/history'} replace />;
   const historyPath = (nextView: 'trophies' | 'cup', nextLeague: string) => {
     const base = nextView === 'cup' ? '/history/cup' : '/history';
     return nextLeague === 'all' ? base : `${base}/${nextLeague}`;
   };
-  const rows=MANAGERS.filter(item=>(league==='all'||item.slug===league)&&item.manager.toLowerCase().includes(search.toLowerCase())).sort((a,b)=>sort==='manager'?a.manager.localeCompare(b.manager):view==='trophies'?b.trophies-a.trophies:(a.cupRank||99)-(b.cupRank||99));
-  const trophies=MANAGERS.reduce((sum,item)=>sum+item.trophies,0);
-  const finals=MANAGERS.reduce((sum,item)=>sum+item.finals,0);
-  return <><SectionNav/><section className="page-intro"><div><p className="eyebrow">25 SEASONS <span>/</span> JFFL’S TROPHY ROOM</p><h1>Trophies & history</h1><p className="intro-copy">Who is leading this season, then the trophy history underneath.</p></div></section><UpdateStrip data={data}/>
+  const rows = MANAGERS.filter(item => (league === 'all' || item.slug === league) && item.manager.toLowerCase().includes(search.toLowerCase()))
+    .sort((a, b) => view === 'trophies' ? b.trophies - a.trophies || b.finals - a.finals : (a.cupRank || 99) - (b.cupRank || 99));
+  const best = Math.max(1, ...rows.map(item => view === 'trophies' ? item.trophies : item.cupWins + item.cupLosses ? item.cupWins / (item.cupWins + item.cupLosses) : 0));
+  return <div className="v2-page v2-trophies">
+    <div className="v2-title"><h1>Trophies</h1><span className="v2-muted">This season, then all-time</span></div>
     <SeasonRaces data={data} />
-    <div className="section-heading"><h2>Historical leaderboard</h2><Link to="/archive">Archive</Link></div><div className="archive-stats"><span><strong>{trophies}</strong> total trophies</span><span><strong>{finals}</strong> finals appearances</span><span><strong>30</strong> current managers</span></div><section className="surface"><div className="history-tabs" role="navigation" aria-label="Historical table"><Link to={historyPath('trophies', league)} aria-current={view==='trophies'?'page':undefined}>Trophy history</Link><Link to={historyPath('cup', league)} aria-current={view==='cup'?'page':undefined}>JFFL Cup history</Link></div><div className="filters"><label className="search-field"><Search size={17}/><input aria-label="Search historical managers" placeholder="Search managers" value={search} onChange={event=>setSearch(event.target.value)}/></label><select aria-label="Historical league" value={league} onChange={event=>navigate(historyPath(view, event.target.value))}><option value="all">All leagues</option>{LEAGUES.map(meta=><option key={meta.slug} value={meta.slug}>{meta.name}</option>)}</select><button className="sort-button" aria-label="Toggle historical sort" onClick={()=>setSort(sort==='default'?'manager':'default')}><ArrowUpDown size={16}/>{sort==='manager'?'Name':'Rank'}</button></div><HistoryBoard rows={rows} view={view} />{!rows.length&&<p className="empty-inline">No managers match your filters.</p>}</section>
-    <p className="source-note">Trophy counts, finals, and cup records run through 2025. This season’s cup results are in the live brackets. Trophy rate excludes the current unfinished season.</p>
-    <div className="section-heading"><h2>From the first draft to season 25</h2></div><ol className="history-timeline">{TIMELINE.map(event=><li key={event.year}><span>{event.year}</span><div><h3>{event.title}</h3><p>{event.detail}</p></div></li>)}</ol>
-  </>;
+    <h2 className="v2-h2">All-time</h2>
+    <nav className="v2-segmented" aria-label="All-time table"><Link to={historyPath('trophies', league)} aria-current={view === 'trophies' ? 'page' : undefined} replace>Trophies</Link><Link to={historyPath('cup', league)} aria-current={view === 'cup' ? 'page' : undefined} replace>JFFL Cup</Link></nav>
+    <div className="v2-pl-filters two">
+      <label className="v2-pl-search"><Search size={17} aria-hidden="true" /><input aria-label="Search managers" placeholder="Search managers" value={search} onChange={event => setSearch(event.target.value)} /></label>
+      <select aria-label="League" value={league} onChange={event => navigate(historyPath(view, event.target.value), { replace: true })}><option value="all">All leagues</option>{LEAGUES.map(meta => <option key={meta.slug} value={meta.slug}>{meta.name}</option>)}</select>
+    </div>
+    {rows.length ? <section className="v2-card v2-alltime" aria-label={view === 'cup' ? 'JFFL Cup all-time' : 'Trophies all-time'}>
+      <div className="v2-alltime-row head"><span>#</span><span>Manager</span><span>{view === 'cup' ? 'Record' : 'Finals'}</span><span>{view === 'cup' ? 'Win %' : 'Trophies'}</span></div>
+      {rows.map((item, index) => {
+        const decided = item.cupWins + item.cupLosses;
+        const value = view === 'trophies' ? item.trophies : decided ? item.cupWins / decided : 0;
+        return <Link key={item.key} className="v2-alltime-row" to={`/archive/managers/${encodeURIComponent(item.manager)}`}>
+          <span className="v2-alltime-rank">{view === 'cup' ? item.cupRank || '–' : index + 1}</span>
+          <span className="v2-alltime-name"><strong>{item.manager}</strong><span className={`v2-league-name ${item.slug}`}>{LEAGUES.find(meta => meta.slug === item.slug)?.name}{view === 'cup' && item.cupTitles ? ` · ${item.cupTitles} ${item.cupTitles === 1 ? 'title' : 'titles'}` : ''}</span><span className="v2-alltime-bar"><span className={`v2-alltime-fill ${item.slug}`} style={{ width: `${Math.max(2, value / best * 100)}%` }} /></span></span>
+          <span className="v2-alltime-small">{view === 'cup' ? `${item.cupWins}–${item.cupLosses}` : item.finals}</span>
+          <span className="v2-alltime-big">{view === 'cup' ? decided ? `${Math.round(value * 100)}%` : '–' : item.trophies}</span>
+        </Link>;
+      })}
+    </section> : <p className="v2-empty">No managers match.</p>}
+  </div>;
 }
