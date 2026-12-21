@@ -539,3 +539,16 @@ a.v2-card:hover { text-decoration: none; }
 .v2-weekly .could-have > li > .swap-row { max-width: 620px; }
 .v2-weekly .shame-row .player-name { font-size: 14px; font-weight: 600; }
 .v2-weekly .shame-row .player-meta, .v2-weekly .shame-row small { font-size: 12px; }
+
+/* JAI: keep the question box above the bottom tab bar. */
+:root .ask-composer { bottom: calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 720px) {
+  :root .ask-composer { bottom: max(var(--ask-keyboard, 0px), calc(var(--tabbar) + env(safe-area-inset-bottom, 0px))); padding-bottom: 10px; }
+  :root .ask-page:has(.ask-composer) { padding-bottom: calc(var(--ask-composer-space, 108px) + var(--tabbar)); }
+  :root body:has(.ask-composer) .site-footer { margin-bottom: var(--ask-composer-space, 108px); }
+  :root .ask-toast { bottom: calc(var(--ask-composer-space, 108px) + max(var(--ask-keyboard, 0px), var(--tabbar)) + 12px); }
+  :root .ask-threads-backdrop { z-index: 40; }
+  :root .ask-threads.open { z-index: 41; }
+}
+.v2-tabs { box-sizing: border-box; height: calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)); }
+.v2-tab { justify-content: center; }
