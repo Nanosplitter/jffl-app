@@ -75,7 +75,7 @@ export function fallbackBackLabel(pathname: string) {
   if (pathname === '/archive/ask/share') return 'Shared answer';
   if (pathname === '/archive/ask') return 'JAI';
   if (pathname === '/archive/managers') return 'Managers';
-  if (pathname.startsWith('/archive')) return 'Archive';
+  if (pathname.startsWith('/archive')) return 'History';
   const leagueSlug = pathname.match(/^\/league\/([^/]+)/)?.[1];
   const leagueName = leagueSlug ? LEAGUE_NAMES[leagueSlug] : undefined;
   if (leagueName) {
@@ -112,6 +112,6 @@ export function fallbackBackTarget(pathname: string): { to: string; label: strin
     return { to: `/cups/${cup[1]}`, label: name };
   }
   if (pathname.startsWith('/archive/managers/')) return { to: '/archive/managers', label: 'All managers' };
-  if (pathname.startsWith('/archive/')) return { to: '/archive', label: 'Archive' };
+  if (pathname.startsWith('/archive/')) return { to: '/archive', label: 'History' };
   return null;
 }

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { ArchiveNav } from './ArchiveNav';
 import { useLiveArchive } from './useLiveArchive';
 import { ArchiveChart, useDarkMode } from './history/ArchiveChart.tsx';
 import { careerSeasons, draftGroups, h2hMargins, horizontalBars, scoringLine, seasonLine, seriesBars, stackedBars } from './history/archiveCharts.ts';
@@ -51,12 +50,11 @@ function InkName({ name }: { name: string }) {
   return <span className={`${leagueInk(leagueOfManager(name))} ${on ? 'followed-name' : ''}`.trim()}>{name}{on ? <span className="sr-only">, followed manager</span> : null}</span>;
 }
 
-function Shell({ eyebrow, title, copy, children }: { eyebrow: string; title: ReactNode; copy: string; children: ReactNode }) {
-  return <>
-    <ArchiveNav />
-    <section className="page-intro"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p className="intro-copy">{copy}</p></div></section>
+function Shell({ title, children }: { title: ReactNode; children: ReactNode }) {
+  return <div className="v2-page v2-archive">
+    <div className="v2-title"><h1>{title}</h1></div>
     {children}
-  </>;
+  </div>;
 }
 
 function gameText(game: HistoryGame) {
@@ -81,7 +79,6 @@ function ScoringChart() {
   const option = useMemo(() => scoringLine(dark, years), [dark, years]);
   return <>
     <ArchiveChart option={option} summary={SCORING_SUMMARY} height={420} />
-    <p className="source-note">Mean of both teams’ scores in regular-season games. The vertical line is 2013, when the single league split. Cup totals are not included. Axis is points, starting at zero.</p>
   </>;
 }
 
@@ -163,7 +160,6 @@ function ScoreChart({ rows, caption }: { rows: ScoreLine[]; caption: string }) {
   return <section className="archive-list">
     <h2>{caption}</h2>
     <div className="chart-panel"><ArchiveChart option={option} summary={summary} height={recordChartHeight(count)} /></div>
-    {typical !== null && <p className="source-note">Each label is the score, then how far it sits from a typical score, the median of every score in these games.</p>}
   </section>;
 }
 
@@ -193,7 +189,6 @@ function MarginChart({ games, caption }: { games: HistoryGame[]; caption: string
     <h2>{caption}</h2>
     {count ? <>
       <div className="chart-panel"><ArchiveChart option={option} summary={`${caption}. Bar length is the margin. A typical decided margin in these games is ${typical === null ? 'unknown' : points(typical)}.`} height={recordChartHeight(count)} /></div>
-      {typical !== null && <p className="source-note">Bar length is the margin. Each label is the score, then how far that margin sits from a typical decided game.</p>}
     </> : <p className="empty-inline">None.</p>}
   </section>;
 }
@@ -221,7 +216,6 @@ function GameLevelChart({ games, caption, mode, typical }: { games: HistoryGame[
     <h2>{caption}</h2>
     {games.length ? <>
       <div className="chart-panel"><ArchiveChart option={option} summary={`${caption}. ${games.length} ${what}. Showing the ${Math.min(12, games.length)} highest scoring. A typical score in these games is ${typical === null ? 'unknown' : points(typical)}.`} height={recordChartHeight(shownCount)} /></div>
-      {typical !== null && <p className="source-note">{games.length} {what}. These are the highest scoring. Each label is the score, then how far it sits from a typical score for the whole set, {points(typical)}.</p>}
     </> : null}
   </section>;
 }
@@ -233,7 +227,7 @@ export function ArchivePage() {
   const later = eraMean(played.games, 2013, 2025);
   const high = recordBook(played.games, WEEKLY).highest[0];
   const jeffBecky = headToHead(played.games, 'Jeff', 'Becky');
-  return <Shell eyebrow="2002 ONWARD / COMMISSIONER’S WORKBOOK" title="League archive" copy="Every played game since 2002. Finished games from the current season are included as each week ends, and they stay in the archive after the season.">
+  return <Shell title="League archive">
     <div className="recap-metrics">
       <article><p className="eyebrow">PLAYED GAMES</p><strong>{played.games.length.toLocaleString('en-US')}</strong><span>With both scores. The current season is included as each week ends.</span></article>
       <article><p className="eyebrow">WEEKLY SCORING</p><strong>{early} to {later}</strong><span>Mean points, 2003–2012, then 2013–2025.</span></article>
@@ -250,7 +244,6 @@ export function ArchivePage() {
       <Link to="/archive/draft"><strong>Draft</strong><span>Picks 1 through 8 win the league about 10% of the time. Pick 9 or later wins it about 5%.</span></Link>
       <Link to="/archive/weeks"><strong>Week in history</strong><span>Weeks 1 through 14, across every season that played that week, including this one once the week is final.</span></Link>
     </nav>
-    <p className="source-note">Built from the commissioner workbook’s game log and team-season table through 2025. Finished games after that come from the live league snapshots and stay saved with that season. Combined is the single league before 2013. Names are the workbook’s nicknames.</p>
   </Shell>;
 }
 
@@ -270,7 +263,7 @@ export function RecordsPage() {
   const board = useMemo(() => recordBook(games, book.pick), [games, book]);
   const typicalScore = median(board.highest.map(row => row.score));
   if (bookParam !== book.id) return <Navigate to={`/archive/records/${book.id}`} replace />;
-  return <Shell eyebrow="2002 ONWARD / SCORES" title="Record book" copy={book.note}>
+  return <Shell title="Record book">
     <div className="history-tabs" role="navigation" aria-label="Record book">{BOOKS.map(item => <Link key={item.id} to={`/archive/records/${item.id}`} aria-current={item.id === book.id ? 'page' : undefined}>{item.label}</Link>)}</div>
     <p className="archive-count">{board.games.toLocaleString('en-US')} games · {board.ties.length} ties · {board.closest.length} decided by one point</p>
     <ScoreChart key={`${book.id}-high`} rows={board.highest} caption="Highest scores" />
@@ -278,7 +271,6 @@ export function RecordsPage() {
     <MarginChart key={`${book.id}-blow`} games={board.blowouts} caption="Widest margins" />
     {board.closest.length > 0 && <GameLevelChart key={`${book.id}-close`} games={board.closest} caption="Decided by one point" mode="close" typical={typicalScore} />}
     {board.ties.length > 0 && <GameLevelChart key={`${book.id}-ties`} games={board.ties} caption="Ties" mode="tie" typical={typicalScore} />}
-    <p className="source-note">Finished games from the current season are included once both scores are final. A game still being played stays off these lists. Saved seasons remain after the year ends.</p>
   </Shell>;
 }
 
@@ -386,10 +378,9 @@ function TitlesBoard() {
 export function TitlesPage() {
   usePageLabel('Titles');
   const { overlap } = usePlayed();
-  return <Shell eyebrow="2002 ONWARD / THREE RACES" title="Titles" copy="The regular-season winner, the Superbowl champion, and the league cup champion are often three different managers. A race joins this list once it has a winner.">
+  return <Shell title="Titles">
     <div className="archive-stats"><span><strong>{overlap.same}</strong> of {overlap.leagues} Superbowls won by that league’s top record</span></div>
     <TitlesBoard />
-    <p className="source-note">Each column is a race. A name stretched across columns won each of those races. The same name in two separate columns won both, with someone else in between. Hover a name for that season’s record, points, and finishes. In 2006, Brendan and Tom both sit at rank 1. JFFL Cup begins in 2013 and is listed once for the year. League cups begin when that league does. 2002 has standings and a Superbowl, and almost no weekly scores.</p>
   </Shell>;
 }
 
@@ -414,7 +405,7 @@ export function RivalsPage() {
   const marginGames = match.played.filter(game => !isJfflCup(game));
   const notes = pairNotes(marginGames, match.played, left, right);
   if (`/archive/rivals/${params.left ?? ''}/${params.right ?? ''}` !== canonical) return <Navigate to={canonical} replace />;
-  return <Shell eyebrow="EVERY MATCH / 2002 ONWARD" title="Head-to-head" copy="Every match counts in the series, including playoffs and cups. Finished games from the current season are included. JFFL Cup scores cover two weeks, so they are in the points and out of the margins.">
+  return <Shell title="Head-to-head">
     <div className="filters">
       <label>First manager<select aria-label="First manager" value={left} onChange={event => navigate(rivalPath(event.target.value, right))}>{names.map(name => <option key={name}>{name}</option>)}</select></label>
       <label>Second manager<select aria-label="Second manager" value={right} onChange={event => navigate(rivalPath(left, event.target.value))}>{names.map(name => <option key={name}>{name}</option>)}</select></label>
@@ -599,10 +590,9 @@ export function ManagersPage() {
     });
   }, [dark, ranked]);
   const summary = ranked.map(row => { const total = titleTotal(row); return `${row.team}: ${total} ${total === 1 ? 'title' : 'titles'} in ${row.seasons} seasons`; }).join('. ');
-  return <Shell eyebrow="2002 ONWARD / CAREERS" title="Managers" copy="Each bar is split by title. The label is the total and how many seasons it took. The current season’s wins are included; its titles appear once they are decided.">
+  return <Shell title="Managers">
     <div className="filters"><label className="search-field"><span className="sr-only">Search managers</span><input aria-label="Search managers" placeholder="Search managers" value={search} onChange={event => setSearch(event.target.value)} /></label></div>
     {ranked.length ? <div className="chart-panel"><ArchiveChart option={option} summary={summary} height={Math.max(280, 72 + ranked.length * 42)} /></div> : <p className="empty-inline">No managers match that search.</p>}
-    <p className="source-note">Everyone with at least one title is listed. Search finds any manager, including those with none. Select a name to open that career. Win rate leaves ties out and shows when you hover.</p>
   </Shell>;
 }
 
@@ -614,15 +604,14 @@ export function ManagerArchivePage() {
   const career = careerBook.find(row => row.team === name);
   const seasons = useMemo(() => allSeasons.filter(row => row.team === name), [allSeasons, name]);
   const weeklyHigh = recordBook(games.filter(game => game.teamA === name || game.teamB === name), WEEKLY).highest.find(line => line.team === name);
-  if (!career) return <Shell eyebrow="LEAGUE ARCHIVE" title="Manager not found" copy="That name is not in the archive."><p><Link to="/archive/managers">All managers</Link></p></Shell>;
+  if (!career) return <Shell title="Manager not found"><p><Link to="/archive/managers">All managers</Link></p></Shell>;
   const label = (count: number, singular: string, plural: string) => `${count} ${count === 1 ? singular : plural}`;
-  return <Shell eyebrow={`${career.first}–${career.last} / ${career.seasons} SEASONS`} title={<InkName name={career.team} />} copy={`${label(career.seasonTitles, 'season title', 'season titles')}, ${label(career.superBowls, 'Superbowl', 'Superbowls')}, ${label(career.leagueCups, 'league cup', 'league cups')}, ${label(career.jfflCups, 'JFFL Cup', 'JFFL Cups')}.`}>
+  return <Shell title={<InkName name={career.team} />}>
     <div className="recap-metrics">
       <article><p className="eyebrow">RECORD</p><strong>{career.wins}{dash}{career.losses}{career.ties ? `${dash}${career.ties}` : ''}</strong><span>Regular-season games, including the season in progress.</span></article>
       <article><p className="eyebrow">WEEKLY HIGH</p><strong>{weeklyHigh ? points(weeklyHigh.score) : '—'}</strong><span>{weeklyHigh ? `${weeklyHigh.season} ${weeklyHigh.league} ${roundLabel(weeklyHigh)} vs ${weeklyHigh.opponent}` : 'No weekly score'}</span></article>
     </div>
     <CareerChart seasons={seasons} />
-    <p className="source-note">Bars are season points. The line is regular-season finish, with 1 at the top. Hover a season for the record, Superbowl rank, cup rank, and draft slot. A blank finish means the workbook left that race empty.</p>
   </Shell>;
 }
 
@@ -654,9 +643,8 @@ export function DraftPage() {
     draftPositions.map(slot => ({ value: rate(slot.topThree, slot.seasons), tip: slotTip(slot) })),
   ), [dark, draftPositions]);
   const summary = draftPositions.map(slot => `Pick ${slot.slot}: ${rate(slot.titles, slot.seasons)}% won the league, ${rate(slot.topThree, slot.seasons)}% top 3, from ${slot.seasons} seasons`).join('. ');
-  return <Shell eyebrow="WHERE THEY FINISHED" title="Draft slot" copy="Picks 1 through 10. Blue is how often that pick won the league. Orange is how often it finished in the top 3. A season joins this chart once it has a final rank.">
+  return <Shell title="Draft slot">
     <div className="chart-card"><ArchiveChart option={option} summary={summary} height={520} /></div>
-    <p className="source-note">A season counts when the workbook has both a draft slot and a numeric season rank. Top 3 means finish 1, 2, or 3 in that league. Hover a pick for how many seasons it covers. Picks after 10 are left off this chart.</p>
   </Shell>;
 }
 
@@ -684,7 +672,7 @@ export function WeekHistoryPage() {
   const low = board.lowest[0];
   const blowout = board.blowouts[0];
   if (weekParam !== String(week)) return <Navigate to={`/archive/weeks/${week}`} replace />;
-  return <Shell eyebrow="REGULAR SEASON / WEEKS 1–14" title={`Week ${week} in history`} copy="The same week number across every season. The current season is included once that week is final. Early years did not always play all 14 weeks.">
+  return <Shell title={`Week ${week} in history`}>
     <label className="week-picker">Choose week<select aria-label="Choose week" value={week} onChange={event => navigate(`/archive/weeks/${event.target.value}`)}>{Array.from({ length: 14 }, (_, index) => <option key={index} value={index + 1}>Week {index + 1}</option>)}</select></label>
     <div className="recap-metrics">
       <article><p className="eyebrow">HIGH SCORE</p><strong>{high ? <><InkName name={high.team} /> {points(high.score)}</> : '—'}</strong><span>{high ? `${high.season} ${high.league}` : 'No games'}</span></article>
@@ -693,6 +681,5 @@ export function WeekHistoryPage() {
     </div>
     <div className="section-heading"><h2>High score each season</h2></div>
     <WeekHighChart highs={highs} week={week} />
-    <p className="source-note">{board.games} games in week {week}. One label in the workbook said WK2; those games are included in week 2.</p>
   </Shell>;
 }
