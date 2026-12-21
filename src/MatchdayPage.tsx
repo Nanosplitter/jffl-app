@@ -695,8 +695,12 @@ function MatchdayDirectory({ followedKey }: { followedKey: string | null }) {
   </div>;
 }
 
-export function MatchdayPage() {
-  const params = useParams();
+/** A cup tie shown on the match page: the same page as a league match, filtered to that tie, one leg at a time. */
+export interface CupView { slug: string; teamId: string; matchId: string; title: string; weeks: number[] }
+
+export function MatchdayPage({ cup }: { cup?: CupView } = {}) {
+  const urlParams = useParams();
+  const params = cup ? { slug: cup.slug, teamId: cup.teamId } : urlParams;
   const account = useAccount();
   const followed = useFollowed();
   const routed = params.slug != null || params.teamId != null;
@@ -710,10 +714,13 @@ export function MatchdayPage() {
   const [search, setSearch] = useSearchParams();
   const currentWeek = manager ? data[manager.slug]?.week ?? 0 : 0;
   const asked = Number(search.get('week'));
-  const selected = Number.isInteger(asked) && asked >= 1 && asked < currentWeek ? asked : currentWeek;
+  const cupWeeks = cup ? cup.weeks.filter(week => week <= currentWeek) : [];
+  const selected = cup
+    ? (cupWeeks.includes(asked) ? asked : cupWeeks.at(-1) ?? cup.weeks[0])
+    : Number.isInteger(asked) && asked >= 1 && asked < currentWeek ? asked : currentWeek;
   const past = currentWeek > 0 && selected < currentWeek;
   const season = manager ? data[manager.slug]?.season ?? null : null;
-  const matches = manager ? matchdayMatches(data, manager.slug, manager.teamId, selected) : [];
+  const matches = manager ? matchdayMatches(data, manager.slug, manager.teamId, selected).filter(match => !cup || match.id === cup.matchId) : [];
   const slugs = [...new Set(matches.flatMap(match => [match.left.slug, match.right?.slug].filter((slug): slug is LeagueSlug => !!slug)))];
   const watch = slugs.length ? slugs : manager ? [manager.slug] : [];
   const rosters = useRosters(watch);
@@ -723,7 +730,7 @@ export function MatchdayPage() {
   const [filter, setFilter] = useState<SideFilter>('both');
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(timer); }, []);
-  usePageLabel(manager ? `${manager.manager} matchday` : 'Matchday');
+  usePageLabel(cup ? cup.title : manager ? `${manager.manager} matchday` : 'Matchday');
   const players = Object.fromEntries(watch.map(slug => [slug, rosters[slug]?.data?.players ?? []])) as Partial<Record<LeagueSlug, RosteredPlayer[]>>;
   const timeline = past ? liveWeek : live;
   const games = Object.assign({}, ...watch.map(slug => timeline[slug]?.data?.games ?? {})) as Record<string, LiveGame>;
@@ -740,12 +747,12 @@ export function MatchdayPage() {
   const you = isFollowedTeam(followed, manager.slug, manager.teamId);
   const teamFor = (slug: LeagueSlug, id: string) => data[slug]?.teams.find(team => team.id === id) ?? null;
   return <div className="matchday">
-    <div className="v2-match-head"><Link className="v2-match-who" to={`/league/${manager.slug}/team/${manager.teamId}`}>{manager.manager}</Link><label className="v2-week-select"><span className="sr-only">Week</span>
+    {cup ? <div className="v2-match-head"><span className="v2-kicker">{cup.title}</span>{cup.weeks.length > 1 && <div className="v2-segmented" role="group" aria-label="Leg">{cup.weeks.map((week, index) => <button key={week} type="button" disabled={week > currentWeek} aria-pressed={week === selected} onClick={() => setSearch(week === cupWeeks.at(-1) ? {} : { week: String(week) })}>{`Leg ${index + 1}`}</button>)}</div>}</div> : <div className="v2-match-head"><Link className="v2-match-who" to={`/league/${manager.slug}/team/${manager.teamId}`}>{manager.manager}</Link><label className="v2-week-select"><span className="sr-only">Week</span>
       <select value={selected} onChange={event => { const next = Number(event.target.value); setSearch(next >= currentWeek ? {} : { week: String(next) }); }}>
         {Array.from({ length: currentWeek }, (_, index) => currentWeek - index).map(week => <option key={week} value={week}>{`Week ${week}`}</option>)}
       </select>
-    </label></div>
-    {matches.length > 1 && <nav className="matchday-jumps" aria-label="Matches">{matches.map(match => <a key={match.id} href={`#matchday-${match.id}`}>{match.label}</a>)}</nav>}
+    </label></div>}
+    {!cup && matches.length > 1 && <nav className="matchday-jumps" aria-label="Matches">{matches.map(match => <a key={match.id} href={`#matchday-${match.id}`}>{match.label}</a>)}</nav>}
     {matches.length ? matches.map(match => <MatchSection key={match.id} match={match} players={players} games={games} liveSeries={(slug, teamId) => timeline[slug]?.data?.series?.[teamId] ?? null} liveEvents={slug => { const rows = timeline[slug]?.data?.events; return Array.isArray(rows) ? rows.filter(row => row && Array.isArray(row.parts) && typeof row.t === 'number') : []; }} historyLoading={historyLoading} now={now} filter={filter} narrow={narrow} teamFor={teamFor} lineups={lineups} scoring={Object.fromEntries(LEAGUES.map(meta => [meta.slug, data[meta.slug]?.scoring ?? []]))} />) : <p className="notice">No matchup is scheduled for this week.</p>}
   </div>;
 }

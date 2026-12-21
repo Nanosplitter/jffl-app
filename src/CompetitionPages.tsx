@@ -31,7 +31,8 @@ import { roundSlug } from './sharePaths';
 import { weeklyWeek } from './weeklyPath';
 import { CupHero, CupMatchHero, CupTabs } from './v2/CupHero';
 import { MirroredStarters } from './v2/Starters';
-import { playerBoard } from './matchday';
+import { matchdayMatches, playerBoard } from './matchday';
+import { MatchdayPage } from './MatchdayPage';
 import { TeamLogo } from './v2/TeamPage';
 
 const matchUrl = (cupId: string, matchId: string) => `/cups/${cupId}/match/${matchId}`;
@@ -337,6 +338,10 @@ export function CupMatchPage() {
   const chance = fromLive ?? (openMatch && !rosterPending ? cupMatchChance(match, data, players) : null);
   const odds = chance && chance !== 'level' ? chance : null;
   const oddsLabel = odds ? `${left.title} has a ${odds.left} percent chance to advance. ${right.title} has a ${odds.right} percent chance to advance. Finished weeks count as played. Each starter still to play uses an ESPN projection, widened by that player's weekly range.` : '';
+  const lead = match.a.participant ?? match.b.participant;
+  const legWeeks = match.weeks.filter(week => week <= Math.max(0, ...Object.values(data).map(item => item?.week ?? 0)));
+  const shared = lead && match.status !== 'bye' && legWeeks.length > 0 && legWeeks.every(week => matchdayMatches(data, lead.slug, lead.teamId, week).some(item => item.id === match.id));
+  if (shared && lead) return <MatchdayPage cup={{ slug: lead.slug, teamId: lead.teamId, matchId: match.id, title: `${cup.name} · ${round.name}`, weeks: match.weeks }} />;
   const now = Date.now();
   return <div className="v2-page v2-cup-match">
     <div className="v2-match-head"><span className="v2-kicker">{cup.name} · {round.name}</span></div>
@@ -395,6 +400,13 @@ export function LeagueMatchPage() {
   const matchup = matched;
   if (!matchup) return <p className="notice">Match not found. <Link to={`/league/${slug}`}>Back to {meta.name}</Link></p>;
   const week = weekly?.week ?? data.week;
+  const lead = matchup.homeTeamId ?? matchup.awayTeamId;
+  if (lead && week <= data.week) {
+    const board: SummaryMap = {};
+    for (const league of LEAGUES) if (summaries[league.slug].data) board[league.slug] = summaries[league.slug].data!;
+    const same = matchdayMatches(board, meta.slug, lead, week).find(item => item.kind === 'league');
+    if (same) return <MatchdayPage cup={{ slug: meta.slug, teamId: lead, matchId: same.id, title: `${meta.name} · Week ${week}`, weeks: [week] }} />;
+  }
   const decided = weekly ? weekly.status === 'final' : week < data.week;
   const upcoming = !decided && week > data.week;
   const roster = rosters[meta.slug];
