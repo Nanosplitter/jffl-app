@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { useAccount, useFollowed } from '../account';
+import { PlayoffBanner } from './PlayoffsPage';
 import { usePageLabel } from '../BackLink';
 import { buildCup, type CupId, type SummaryMap } from '../competitions';
 import { useLive, useRosters, useSummaries } from '../data';
@@ -192,6 +193,7 @@ export function TodayPage() {
     <div className="v2-today-grid">
       <div className="v2-stack">
         {followed ? matches.map(match => <HeroCard key={match.id} match={match} board={board} players={players} games={games} events={events} now={now} />) : <FollowCard />}
+        <PlayoffBanner data={slug ? board[slug] : board.premier} teamId={teamId} plain />
         <div className="v2-stack tight">
           <h2 className="v2-h2">Every match</h2>
           <div className="v2-segmented" role="group" aria-label="League">

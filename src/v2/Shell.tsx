@@ -9,7 +9,7 @@ type Tab = 'today' | 'tables' | 'jai' | 'history';
 export function tabFor(pathname: string): Tab {
   if (pathname.startsWith('/archive/ask')) return 'jai';
   if (pathname.startsWith('/archive') || pathname === '/history' || pathname.startsWith('/history/')) return 'history';
-  if (/^\/(tables|league|cups|summary|weekly|players)(\/|$)/.test(pathname)) return 'tables';
+  if (/^\/(tables|playoffs|league|cups|summary|weekly|players)(\/|$)/.test(pathname)) return 'tables';
   return 'today';
 }
 

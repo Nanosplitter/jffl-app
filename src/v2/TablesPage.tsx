@@ -1,6 +1,7 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ChevronRight } from 'lucide-react';
 import { useFollowed } from '../account';
+import { PlayoffBanner } from './PlayoffsPage';
 import { usePageLabel } from '../BackLink';
 import { buildCup, seasonOutlook, type CupId, type SummaryMap } from '../competitions';
 import { useSummaries } from '../data';
@@ -12,10 +13,10 @@ import { bandFor, bandLabel, combinedTable, jfflCupAlive, REGULAR_SEASON_WEEKS, 
 
 type View = LeagueSlug | 'combined';
 const VIEWS: { id: View; label: string }[] = [
+  { id: 'combined', label: 'Combined' },
   { id: 'premier', label: 'Premier' },
   { id: 'championship', label: 'Champ.' },
   { id: 'league-one', label: 'League One' },
-  { id: 'combined', label: 'Combined' },
 ];
 const LEAGUE_NAME: Record<LeagueSlug, string> = { premier: 'Premier', championship: 'Championship', 'league-one': 'League One' };
 
@@ -117,6 +118,7 @@ export function TablesPage() {
     <div className="v2-title"><h1>Tables</h1><span className="v2-muted">{done ? `After week ${done}` : ''}</span></div>
     <div className="v2-tables-grid">
       <div className="v2-stack">
+        <PlayoffBanner data={view === 'combined' ? board.premier : board[view]} />
         <div className="v2-segmented" role="group" aria-label="Table">
           {VIEWS.map(item => <button key={item.id} type="button" aria-pressed={view === item.id} onClick={() => navigate(`/tables/${item.id}`, { replace: true })}>{item.label}</button>)}
         </div>

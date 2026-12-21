@@ -81,15 +81,16 @@ export function TeamPage2() {
     </div>
     {matches.length > 0 && <section className="v2-stack tight" aria-label="This week">
       <h2 className="v2-h2">This week</h2>
-      <div className="v2-card v2-list">{matches.map(match => {
+      <div className="v2-week-tiles">{matches.map(match => {
         const right = match.right;
         const opponent = right ? board[right.slug]?.teams.find(item => item.id === right.teamId) : undefined;
         const total = (score: number | null, offset: number) => score == null ? (offset || null) : score + offset;
-        return <Link key={match.id} className="v2-leader v2-result" to={`/matchday/${meta.slug}/${team.id}`}>
-          <span className="grow"><span className="v2-muted small">{match.label}{match.status === 'live' ? '' : ` · ${match.status === 'final' ? 'Final' : 'Upcoming'}`}</span><span className="v2-opp">{opponent && <TeamLogo team={opponent} size={24} />}vs {right?.manager ?? 'Bye'}</span></span>
-          {match.status === 'live' && <span className="v2-live"><span aria-hidden="true" />Live</span>}
-          <span className="v2-num">{points(total(match.left.score, match.left.offset))}<span className="v2-muted"> – {points(right ? total(right.score, right.offset) : null)}</span></span>
-          <ChevronRight size={18} aria-hidden="true" />
+        const mine = total(match.left.score, match.left.offset);
+        const theirs = right ? total(right.score, right.offset) : null;
+        return <Link key={match.id} className="v2-card v2-week-tile" to={`/matchday/${meta.slug}/${team.id}`}>
+          <span className="tile-head"><span className="v2-kicker">{match.label.replace(" · ", " ")}</span>{match.status === 'live' ? <span className="v2-live"><span aria-hidden="true" />Live</span> : <span className="v2-kicker">{match.status === 'final' ? 'Final' : 'Upcoming'}</span>}</span>
+          <span className="v2-opp">{opponent && <TeamLogo team={opponent} size={24} />}vs {right?.manager ?? 'Bye'}</span>
+          <span className="tile-score"><span className={mine != null && theirs != null && mine < theirs ? 'trail' : ''}>{points(mine)}</span>–<span className={mine != null && theirs != null && theirs < mine ? 'trail' : ''}>{points(theirs)}</span></span>
         </Link>;
       })}</div>
     </section>}

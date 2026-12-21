@@ -590,3 +590,83 @@ a.v2-card:hover { text-decoration: none; }
 :root .v2-jai .ask-actions .ask-email-copy { width: 100%; justify-self: stretch; }
 :root .v2-jai .ask-chart { background: none; border: 0; padding: 4px 0 0; }
 :root .v2-jai .ask-chart h3, :root .v2-jai .ask-chart-title { font-size: 18px; }
+
+/* Match page, design order: score, chart, big plays, starters */
+.v2-match-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.v2-match-who { font-family: 'Barlow Condensed', Impact, sans-serif; font-size: 30px; font-weight: 800; color: var(--text); line-height: 1; }
+.v2-match-who:hover { text-decoration: none; }
+.v2-week-select select { height: 36px; padding: 0 30px 0 12px; border-radius: 18px; border: 1px solid var(--line); background-color: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; }
+.matchday .matchday-jumps { display: flex; gap: 6px; margin: 0 0 12px; }
+.matchday .matchday-jumps a { height: 32px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; }
+.matchday .matchday-match { margin: 0 0 20px; }
+.matchday .matchday-layout { gap: 12px; }
+.matchday .matchday-main, .matchday .matchday-side { display: flex; flex-direction: column; gap: 12px; }
+.matchday .finals-note { font-size: 13px; color: var(--muted); margin: -2px 2px 0; }
+.v2-one-chart .matchday-chart { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin: 0; }
+:root[data-theme=dark] .v2-one-chart .matchday-chart { border-color: transparent; }
+.v2-chart-toggle { width: max-content; margin-bottom: 8px; }
+.v2-chart-toggle button { flex: 0 0 auto; padding: 0 14px; }
+.matchday .matchday-plays { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin: 0; }
+:root[data-theme=dark] .matchday .matchday-plays { border-color: transparent; }
+.matchday .matchday-insight { border-radius: var(--radius); }
+.matchday-charts.v2-one-chart { flex: none; display: block; min-height: 0; }
+.v2-one-chart .matchday-chart .score-chart { display: block; }
+.v2-one-chart .matchday-chart .score-chart-canvas { height: 260px !important; }
+.matchday .matchday-plays { height: auto; max-height: none; overflow: visible; flex: none; }
+
+/* Team page from the design */
+.v2-stats { gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.v2-stats > div { border: 0; border-radius: 0; background: none; align-items: center; text-align: center; padding: 14px 8px; }
+.v2-stats > div + div { border-left: 1px solid var(--line); }
+:root[data-theme=dark] .v2-stats { border-color: transparent; }
+.v2-week-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.v2-week-tile { display: flex; flex-direction: column; gap: 10px; padding: 14px; color: var(--text); }
+.v2-week-tile:hover { text-decoration: none; border-color: var(--muted); }
+.v2-week-tile .tile-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.v2-week-tile .tile-head .v2-kicker { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-week-tile .v2-opp { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.v2-week-tile .tile-score { font-family: 'Barlow Condensed', Impact, sans-serif; font-size: 30px; font-weight: 800; line-height: 1; }
+.v2-week-tile .tile-score .trail { color: var(--muted); }
+.v2-weeks { height: 170px; }
+.v2-weeks .v { display: block; font-size: 10px; }
+
+/* Featured cards (your match, the cup final, Ask JAI): dark in light mode, plain cards in dark mode. */
+:root:not([data-theme=dark]) .v2-hero, :root:not([data-theme=dark]) .v2-feature {
+  --surface: #16191c; --surface-muted: #22272c; --text: #f4f5f6; --muted: #a9b0b7; --line: #2a3036;
+  --accent-ink: #5bb8ec; --track: #3a4148; --live: #ff8a4c; --path: #f0c48a; --up: #6fcf8f; --down: #f08b80;
+  background: #16191c; border-color: #16191c; color: var(--text);
+}
+.v2-feature { color: var(--text); }
+.v2-feature:hover { text-decoration: none; }
+.v2-feature strong { font-size: 16px; }
+.v2-tiles .v2-tile { gap: 10px; justify-content: space-between; }
+.v2-tile svg { color: var(--accent-ink); }
+.v2-tile strong { font-size: 24px; }
+.v2-timeline.v2-card { padding: 0; }
+.v2-timeline.v2-card li { padding: 14px 16px; }
+.v2-timeline.v2-card li:first-child { border-top: 0; }
+.v2-timeline .year { color: var(--accent-ink); }
+
+/* Playoffs */
+.v2-playoffs { display: flex; flex-direction: column; gap: 16px; max-width: 640px; }
+@media (min-width: 900px) { .v2-playoffs { margin-inline: auto; } }
+.v2-po-head { display: flex; justify-content: space-between; align-items: baseline; }
+.v2-po-game { display: flex; flex-direction: column; padding: 2px 16px; color: var(--text); position: relative; }
+a.v2-po-game:hover { text-decoration: none; border-color: var(--muted); }
+.v2-po-game.maybe { border: 1px dashed var(--line); border-radius: var(--radius); background: none; }
+.v2-po-row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.v2-po-row + .v2-po-row { border-top: 1px solid var(--line); }
+.v2-po-row .seed { width: 16px; font-size: 12px; color: var(--muted); text-align: right; }
+.v2-po-row .who { flex: 1; min-width: 0; font-size: 15px; color: var(--muted); }
+.v2-po-row .who.maybe { color: var(--text); font-weight: 600; }
+.v2-po-row .who.maybe .or { color: var(--muted); font-weight: 400; }
+.v2-po-row .pts { font-family: 'Barlow Condensed', Impact, sans-serif; font-size: 24px; font-weight: 700; color: var(--muted); }
+.v2-po-row.won .who, .v2-po-row.won .pts { color: var(--text); font-weight: 700; }
+.v2-po-row:not(.won):not(.lost) .who { color: var(--text); }
+.v2-po-seeds { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.v2-po-trophy { flex-direction: row; align-items: center; gap: 12px; padding: 16px; color: var(--muted); }
+.v2-po-trophy svg { color: var(--accent-ink); flex: none; }
+.v2-playoff-banner svg { flex: none; }
+.v2-playoff-banner > span:last-child { font-size: 22px; color: var(--muted); }
+.v2-hero .hero-club { white-space: normal; }
+.v2-po-trophy span { font-size: 14px; }
