@@ -18,6 +18,9 @@ import { benchRoster, compareKickoffWindows, matchdayMatches, matchFacts, matchT
 import { OpponentLabel, PlayerLink, TeamMark } from './PlayerIdentity';
 import { chanceSwing, eventTone, playLabel, importantGames, matchEvents, type ChanceSwing, type ImportantGame } from './matchdayExtras';
 import { ScoreButton } from './ScoreButton';
+import { MirroredStarters } from './v2/Starters';
+
+const allRows = (board: PlayerBoard) => [...board.playing, ...board.yet.flatMap(group => group.players), ...board.bye, ...board.done];
 import type { ScoringRule } from './scoreLines.ts';
 import { MANAGERS, leagueInk, managerFor } from './reference';
 import { RankMark } from './RankMark';
@@ -53,7 +56,7 @@ function projectedTotal(projected: number | null, offset: number) {
   return Math.round((projected + offset) * 100) / 100;
 }
 
-function Scoreboard({ match, chance, leftRank, rightRank, leftRecord, rightRecord, leftLogo, rightLogo, leftOut, rightOut }: {
+function Scoreboard({ match, chance, leftRank, rightRank, leftRecord, rightRecord, leftLogo, rightLogo, leftOut, rightOut, leftClub, rightClub }: {
   match: MatchdayMatch;
   chance: { left: number; right: number } | 'level' | null;
   leftRank: number | null;
@@ -64,6 +67,8 @@ function Scoreboard({ match, chance, leftRank, rightRank, leftRecord, rightRecor
   rightLogo?: string | null;
   leftOut: { count: number; low: number | null; high: number | null };
   rightOut: { count: number; low: number | null; high: number | null };
+  leftClub?: string | null;
+  rightClub?: string | null;
 }) {
   const leftTotal = matchTotal(match.left.score, match.left.offset);
   const rightTotal = match.right ? matchTotal(match.right.score, match.right.offset) : null;
@@ -71,28 +76,23 @@ function Scoreboard({ match, chance, leftRank, rightRank, leftRecord, rightRecor
   const rightProjected = match.right ? projectedTotal(match.right.projected, match.right.offset) : null;
   const odds = chance === 'level' ? { left: 50, right: 50 } : chance;
   const status = match.status === 'final' ? 'Final' : match.status === 'upcoming' ? 'Upcoming' : 'Live';
-  const identity = (name: string, slug: LeagueSlug, rank: number | null, season: string | null, logo: string | null | undefined, align: 'left' | 'right', href: string) => <div className={`match-id ${align}`}>
-    {logo && <img className="matchup-logo" src={logo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} />}
-    <div className="match-id-copy">
-      <Link className={`cup-manager ${leagueInk(slug)}`} to={href}><span><RankMark value={rank} />{name}</span></Link>
-      {season && <small className="match-record">{season}</small>}
+  const leading = leftTotal != null && rightTotal != null ? leftTotal > rightTotal ? 'left' : rightTotal > leftTotal ? 'right' : null : null;
+  const identity = (name: string, slug: LeagueSlug, rank: number | null, season: string | null, logo: string | null | undefined, align: 'left' | 'right', href: string, club: string | null) => <Link className={`mb-side ${align}`} to={href}>
+    <span className="v2-logo" aria-hidden="true">{logo && <img src={logo} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} />}<span>{(club ?? name).split(/\s+/).slice(0, 2).map(word => word[0]?.toUpperCase()).join('')}</span></span>
+    <span className="mb-copy"><span className="mb-name" data-league={slug}><RankMark value={rank} />{name}</span>{(club || season) && <span className="mb-club">{club ?? season}</span>}</span>
+  </Link>;
+  const line = (out: { count: number }, projected: number | null) => match.status === 'final' ? null : `${out.count ? `${out.count} to play` : 'All played'}${projected != null ? ` · ${points(Math.round(projected))} projected` : ''}`;
+  return <article className="match-board v2-board" aria-label={`${match.left.manager} vs ${match.right?.manager ?? 'bye'}`}>
+    <div className="hero-head"><span className="v2-kicker">{match.label}</span>{status === 'Live' ? <span className="v2-live"><span aria-hidden="true" />Live</span> : <span className="v2-kicker">{status}</span>}</div>
+    <div className="mb-row">
+      {identity(match.left.manager, match.left.slug, leftRank, leftRecord, leftLogo, 'left', `/league/${match.left.slug}/team/${match.left.teamId}`, leftClub ?? null)}
+      <div className="mb-score"><span className={leading === 'right' ? 'trail' : ''}>{points(leftTotal)}</span><span className={leading === 'left' ? 'trail' : ''}>{points(rightTotal)}</span></div>
+      {match.right ? identity(match.right.manager, match.right.slug, rightRank, rightRecord, rightLogo, 'right', `/league/${match.right.slug}/team/${match.right.teamId}`, rightClub ?? null) : <span className="mb-side right v2-muted">Bye</span>}
     </div>
-  </div>;
-  return <article className="match-board" aria-label={`${match.left.manager} vs ${match.right?.manager ?? 'bye'}`}>
-    <div className="match-board-row">
-      {identity(match.left.manager, match.left.slug, leftRank, leftRecord, leftLogo, 'left', `/league/${match.left.slug}/team/${match.left.teamId}`)}
-      <div className="match-center-score"><strong className={leftTotal != null && rightTotal != null && leftTotal > rightTotal ? 'leading' : ''}>{points(leftTotal)}</strong><span aria-hidden="true">–</span><strong className={leftTotal != null && rightTotal != null && rightTotal > leftTotal ? 'leading' : ''}>{match.right ? points(rightTotal) : 'Bye'}</strong></div>
-      {match.right ? identity(match.right.manager, match.right.slug, rightRank, rightRecord, rightLogo, 'right', `/league/${match.right.slug}/team/${match.right.teamId}`) : <div className="match-id right"><span className="muted">Bye</span></div>}
-    </div>
-    <p className="matchday-proj">
-      <ProjectionSide current={leftProjected} />
-      <span>{status}</span>
-      {match.right ? <ProjectionSide current={rightProjected} align="right" /> : <span>Bye</span>}
-    </p>
-    {odds && <div className="match-chance">
-      <div className="duel-read"><span className={odds.left > odds.right ? 'lead' : ''}>{odds.left}%</span><span className="duel-label">Win chance</span><span className={odds.right > odds.left ? 'lead' : ''}>{odds.right}%</span></div>
-      <div className="win-bar" role="img" aria-label={`${match.left.manager} ${odds.left} percent. ${match.right?.manager ?? 'Bye'} ${odds.right} percent.`}><span className={odds.left > odds.right ? 'favored' : ''} style={{ width: `${odds.left}%` }} /><span className={odds.right > odds.left ? 'favored' : ''} style={{ width: `${odds.right}%` }} /></div>
-      <div className="matchday-remaining">{leftOut.count || rightOut.count ? <><RemainingSide out={leftOut} /><RemainingSide out={rightOut} align="right" /></> : <p className="cup-odds-note">Every starter has played.</p>}</div>
+    {match.status !== 'final' && <div className="mb-left"><span>{line(leftOut, leftProjected)}</span>{match.right && <span>{line(rightOut, rightProjected)}</span>}</div>}
+    {odds && <div className="hero-chance">
+      <div className="hero-chance-text"><span className={odds.left >= odds.right ? '' : 'v2-muted'}>{odds.left}%</span><span className="v2-kicker">Win chance</span><span className={odds.right > odds.left ? '' : 'v2-muted'}>{odds.right}%</span></div>
+      <div className="v2-bar" role="img" aria-label={`${match.left.manager} ${odds.left} percent. ${match.right?.manager ?? 'Bye'} ${odds.right} percent.`}><span className={odds.left >= odds.right ? 'lead' : ''} style={{ width: `${odds.left}%` }} /><span className={odds.right > odds.left ? 'lead' : ''} style={{ width: `${odds.right}%` }} /></div>
     </div>}
   </article>;
 }
@@ -592,12 +592,12 @@ function MatchSection({ match, players, games, liveSeries, liveEvents, historyLo
       <header className="matchday-match-head"><p className="eyebrow">FINAL <span>/</span> WEEK {match.week}</p><h2><Link to={match.href}>{match.label}</Link></h2><p>{match.left.manager}{rightSide ? ` vs ${rightSide.manager}` : ' · Bye'}</p>{history && <Link className="finals-note" to={history.href}>{history.text}</Link>}</header>
       <div className="matchday-layout">
         <div className="matchday-main">
-          <Scoreboard match={{ ...match, left: { ...match.left, projected: null }, right: rightSide && { ...rightSide, projected: null } }} chance={null} leftRank={leftTeam?.rank ?? null} rightRank={pastRightTeam?.rank ?? null} leftRecord={seasonRecord(leftTeam)} rightRecord={seasonRecord(pastRightTeam)} leftLogo={leftTeam?.logoUrl} rightLogo={pastRightTeam?.logoUrl} leftOut={noOut} rightOut={noOut} />
+          <Scoreboard match={{ ...match, left: { ...match.left, projected: null }, right: rightSide && { ...rightSide, projected: null } }} chance={null} leftRank={leftTeam?.rank ?? null} rightRank={pastRightTeam?.rank ?? null} leftRecord={seasonRecord(leftTeam)} rightRecord={seasonRecord(pastRightTeam)} leftLogo={leftTeam?.logoUrl} rightLogo={pastRightTeam?.logoUrl} leftClub={leftTeam?.name} rightClub={pastRightTeam?.name} leftOut={noOut} rightOut={noOut} />
           <ChanceChart final loading={historyLoading} match={match} seriesLeft={liveSeries(match.left.slug, match.left.teamId)} seriesRight={rightSide ? liveSeries(rightSide.slug, rightSide.teamId) : null} leftStarters={unscored(leftStarters)} rightStarters={unscored(rightStarters)} games={games} now={now} markers={pastMarkers} />
         </div>
         <div className="matchday-side">
           {playsCard}
-          <PastBoardView left={pastBoard(leftStarters, games).done} right={pastBoard(rightStarters, games).done} showLeft={!narrow || filter !== 'right'} showRight={(!narrow || filter !== 'left') && !!rightSide} leftName={match.left.manager} rightName={rightSide?.manager ?? 'Bye'} leftScoring={scoring[match.left.slug] ?? []} rightScoring={rightSide ? scoring[rightSide.slug] ?? [] : []} />
+          <MirroredStarters title="Final lineups" left={pastBoard(leftStarters, games).done} right={rightSide ? pastBoard(rightStarters, games).done : null} leftName={match.left.manager} rightName={rightSide?.manager ?? 'Bye'} leftScoring={scoring[match.left.slug] ?? []} rightScoring={rightSide ? scoring[rightSide.slug] ?? [] : []} />
           {(pastBench.leftPlayers.length || pastBench.rightPlayers.length) ? <BenchRosters bench={pastBench} /> : null}
         </div>
       </div>
@@ -646,14 +646,14 @@ function MatchSection({ match, players, games, liveSeries, liveEvents, historyLo
     <header className="matchday-match-head"><p className="eyebrow">{match.status === 'final' ? 'FINAL' : match.status === 'upcoming' ? 'UPCOMING' : 'LIVE'} <span>/</span> WEEK {match.week}</p><h2><Link to={match.href}>{match.label}</Link></h2><p>{match.left.manager}{match.right ? ` vs ${match.right.manager}` : ' · Bye'}</p>{history && <Link className="finals-note" to={history.href}>{history.text}</Link>}</header>
     <div className="matchday-layout">
       <div className="matchday-main">
-        <Scoreboard match={match} chance={chance} leftRank={leftTeam?.rank ?? null} rightRank={rightTeam?.rank ?? null} leftRecord={seasonRecord(leftTeam)} rightRecord={seasonRecord(rightTeam)} leftLogo={leftTeam?.logoUrl} rightLogo={rightTeam?.logoUrl} leftOut={pointsStillOut(leftBoard)} rightOut={pointsStillOut(rightBoard ?? { playing: [], above: [], below: [], yet: [], bye: [], done: [] })} />
+        <Scoreboard match={match} chance={chance} leftRank={leftTeam?.rank ?? null} rightRank={rightTeam?.rank ?? null} leftRecord={seasonRecord(leftTeam)} rightRecord={seasonRecord(rightTeam)} leftLogo={leftTeam?.logoUrl} rightLogo={rightTeam?.logoUrl} leftClub={leftTeam?.name} rightClub={rightTeam?.name} leftOut={pointsStillOut(leftBoard)} rightOut={pointsStillOut(rightBoard ?? { playing: [], above: [], below: [], yet: [], bye: [], done: [] })} />
         <ChanceChart loading={historyLoading} match={match} seriesLeft={seriesLeft} seriesRight={seriesRight} leftStarters={leftStarters.map(player => toOddsStarter(player, match.week))} rightStarters={rightStarters.map(player => toOddsStarter(player, match.week))} games={games} now={now} markers={markers} />
         <MatchInsights facts={facts} swing={swing} leftName={match.left.manager} />
       </div>
       <div className="matchday-side">
         {playsCard}
         <ImportantGamesCard games={important} leftName={match.left.manager} rightName={match.right?.manager ?? ''} now={chance == null ? null : chance === 'level' ? 50 : chance.left} />
-        <Board left={leftBoard} right={rightBoard} showLeft={showLeft} showRight={showRight && !!match.right} leftName={match.left.manager} rightName={match.right?.manager ?? 'Bye'} leftScoring={scoring[match.left.slug] ?? []} rightScoring={match.right ? scoring[match.right.slug] ?? [] : []} />
+        <MirroredStarters left={allRows(leftBoard)} right={rightBoard ? allRows(rightBoard) : null} leftName={match.left.manager} rightName={match.right?.manager ?? 'Bye'} leftScoring={scoring[match.left.slug] ?? []} rightScoring={match.right ? scoring[match.right.slug] ?? [] : []} />
         {facts.bench && <BenchRosters bench={facts.bench} />}
       </div>
     </div>
@@ -741,11 +741,6 @@ export function MatchdayPage() {
     </label></div></section>
     {summary?.data && !past && <p className="competition-updates"><Fresh data={summary.data} error={summary.error} /></p>}
     {matches.length > 1 && <nav className="matchday-jumps" aria-label="Matches">{matches.map(match => <a key={match.id} href={`#matchday-${match.id}`}>{match.label}</a>)}</nav>}
-    {narrow && matches.some(match => match.right) && <div className="matchday-toggle" role="group" aria-label="Which lineup">
-      <button type="button" aria-pressed={filter === 'left'} onClick={() => setFilter('left')}>{you ? 'You' : manager.manager}</button>
-      <button type="button" aria-pressed={filter === 'right'} onClick={() => setFilter('right')}>Opponent</button>
-      <button type="button" aria-pressed={filter === 'both'} onClick={() => setFilter('both')}>Both</button>
-    </div>}
     {matches.length ? matches.map(match => <MatchSection key={match.id} match={match} players={players} games={games} liveSeries={(slug, teamId) => timeline[slug]?.data?.series?.[teamId] ?? null} liveEvents={slug => { const rows = timeline[slug]?.data?.events; return Array.isArray(rows) ? rows.filter(row => row && Array.isArray(row.parts) && typeof row.t === 'number') : []; }} historyLoading={historyLoading} now={now} filter={filter} narrow={narrow} teamFor={teamFor} lineups={lineups} scoring={Object.fromEntries(LEAGUES.map(meta => [meta.slug, data[meta.slug]?.scoring ?? []]))} />) : <p className="notice">No matchup is scheduled for this week.</p>}
     {!past && <p className="source-note">Win chance uses ESPN’s live projection. The swing left is each starter’s own weekly range, shrunk by how much of the game is left and by points already on the board. It reaches 100 only when the other side has nothing left to play. Scores refresh about every 30 seconds while games are on and this tab is open, and slow down when the slate is quiet.</p>}
     {past && <p className="source-note">A week that was recorded live keeps its win chance. A week that was not shows a score line rebuilt from the NFL play-by-play, ending on the official total.</p>}

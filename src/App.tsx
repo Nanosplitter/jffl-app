@@ -42,6 +42,8 @@ import { TabBar, TopBar } from './v2/Shell';
 import { TodayPage } from './v2/TodayPage';
 import { TablesPage } from './v2/TablesPage';
 import { HistoryHub } from './v2/HistoryHub';
+import { TeamLogo, TeamPage2 } from './v2/TeamPage';
+import { RosterList } from './v2/RosterList';
 
 const leagueMeta = (slug: string) => LEAGUES.find(league => league.slug === slug);
 const teamLink = (slug: string, id: string) => `/league/${slug}/team/${id}`;
@@ -382,6 +384,35 @@ function TeamPage() {
   </>;
 }
 
+function RosterPage() {
+  const { slug = '', teamId = '' } = useParams();
+  const meta = leagueMeta(slug);
+  const summaries = useSummaries();
+  const rosters = useRosters(meta ? [meta.slug] : []);
+  const live = useLive(meta ? [meta.slug] : []);
+  usePageLabel(meta ? `${managerFor(meta.slug, teamId)?.manager ?? 'Team'} roster` : null);
+  if (!meta) return <NotFound />;
+  const data = summaries[meta.slug].data;
+  const roster = rosters[meta.slug];
+  if (!data || !roster?.data) return <Waiting error={summaries[meta.slug].error || !!roster?.error} />;
+  const team = data.teams.find(item => item.id === teamId);
+  if (!team) return <NotFound />;
+  const players = roster.data.players.filter(player => player.teamId === teamId);
+  const games = live[meta.slug]?.data?.games ?? {};
+  const starters = players.filter(player => player.group === 'starter');
+  const scored = starters.reduce((sum, player) => sum + (player.weekPoints ?? 0), 0);
+  const projected = starters.reduce((sum, player) => sum + (player.projectedPoints ?? 0), 0);
+  return <div className="v2-page v2-roster-page">
+    <header className="v2-team-head">
+      <TeamLogo team={team} size={48} />
+      <div className="grow"><h1>Roster</h1><span className="v2-muted">{managerFor(meta.slug, teamId)?.manager ?? team.name} · Week {data.week} · {players.length} players</span></div>
+      <div className="v2-roster-total"><strong>{points(Math.round(scored))}</strong><span>{points(Math.round(projected))} projected</span></div>
+    </header>
+    <RosterList players={players} games={games} week={data.week} scoring={data.scoring} />
+    <UpgradeList upgrades={rosterUpgrades(players, roster.data.freeAgents)} swaps={lineupSwaps(players, Date.now())} slug={meta.slug} ready={Array.isArray(roster.data.freeAgents)} />
+  </div>;
+}
+
 function UpgradeList({ upgrades, swaps, slug, ready }: { upgrades: Upgrade[]; swaps: LineupSwap[]; slug: LeagueSlug; ready: boolean }) {
   const delta = (from: number | null, to: number | null) => {
     if (from == null || to == null) return null;
@@ -639,7 +670,7 @@ export default function App() {
       {localPreview && <p className="notice preview-notice">Local preview · real ESPN snapshot.</p>}
       <SiteBack />
       <FollowPrompt />
-      <Suspense fallback={<div className="waiting" role="status">Loading archive…</div>}><Routes><Route path="/" element={<TodayPage/>}/><Route path="/leagues" element={<Overview/>}/><Route path="/tables" element={<TablesPage/>}/><Route path="/tables/:view" element={<TablesPage/>}/><Route path="/league/:slug" element={<LeaguePage/>}/><Route path="/matchday/:slug/:teamId" element={<MatchdayPage/>}/><Route path="/matchday" element={<MatchdayPage/>}/><Route path="/league/:slug/match/:matchId" element={<LeagueMatchPage/>}/><Route path="/league/:slug/team/:teamId" element={<TeamPage/>}/><Route path="/players/available" element={<PlayersPage/>}/><Route path="/players/:playerId/available" element={<PlayersPage/>}/><Route path="/players/:playerId" element={<RosterRoute/>}/><Route path="/players" element={<PlayersPage/>}/><Route path="/summary/:league" element={<SeasonPage/>}/><Route path="/summary" element={<SeasonPage/>}/><Route path="/weekly/:week" element={<WeeklyPage/>}/><Route path="/weekly" element={<WeeklyPage/>}/><Route path="/history/cup/:league" element={<HistoryPage/>}/><Route path="/history/cup" element={<HistoryPage/>}/><Route path="/history/:league" element={<HistoryPage/>}/><Route path="/history" element={<HistoryPage/>}/><Route path="/archive" element={<HistoryHub/>}/><Route path="/archive/overview" element={<ArchivePage/>}/><Route path="/archive/ask" element={<AskPage/>}/><Route path="/archive/ask/t/:threadId" element={<AskPage/>}/><Route path="/archive/ask/s/:shareId" element={<AskSavedSharePage/>}/><Route path="/archive/ask/share" element={<AskSharePage/>}/><Route path="/archive/records/:book" element={<RecordsPage/>}/><Route path="/archive/records" element={<RecordsPage/>}/><Route path="/archive/titles" element={<TitlesPage/>}/><Route path="/archive/rivals/:left/:right" element={<RivalsPage/>}/><Route path="/archive/rivals" element={<RivalsPage/>}/><Route path="/archive/managers/:name" element={<ManagerArchivePage/>}/><Route path="/archive/managers" element={<ManagersPage/>}/><Route path="/archive/draft" element={<DraftPage/>}/><Route path="/archive/weeks/:week" element={<WeekHistoryPage/>}/><Route path="/archive/weeks" element={<WeekHistoryPage/>}/><Route path="/history/ask/share" element={<RedirectPath to="/archive/ask/share"/>}/><Route path="/history/ask" element={<RedirectPath to="/archive/ask"/>}/><Route path="/history/archive/*" element={<RedirectArchive/>}/><Route path="/history/archive" element={<RedirectPath to="/archive"/>}/><Route path="/cups" element={<CupHubPage/>}/><Route path="/cups/:cupId/match/:matchId" element={<CupMatchPage/>}/><Route path="/cups/:cupId/round/:round/highlight/:manager" element={<CupPage/>}/><Route path="/cups/:cupId/round/:round" element={<CupPage/>}/><Route path="/cups/:cupId/highlight/:manager" element={<CupPage/>}/><Route path="/cups/:cupId" element={<CupPage/>}/><Route path="*" element={<NotFound/>}/></Routes></Suspense>
+      <Suspense fallback={<div className="waiting" role="status">Loading archive…</div>}><Routes><Route path="/" element={<TodayPage/>}/><Route path="/leagues" element={<Overview/>}/><Route path="/tables" element={<TablesPage/>}/><Route path="/tables/:view" element={<TablesPage/>}/><Route path="/league/:slug" element={<LeaguePage/>}/><Route path="/matchday/:slug/:teamId" element={<MatchdayPage/>}/><Route path="/matchday" element={<MatchdayPage/>}/><Route path="/league/:slug/match/:matchId" element={<LeagueMatchPage/>}/><Route path="/league/:slug/team/:teamId" element={<TeamPage2/>}/><Route path="/league/:slug/team/:teamId/roster" element={<RosterPage/>}/><Route path="/league/:slug/team/:teamId/classic" element={<TeamPage/>}/><Route path="/players/available" element={<PlayersPage/>}/><Route path="/players/:playerId/available" element={<PlayersPage/>}/><Route path="/players/:playerId" element={<RosterRoute/>}/><Route path="/players" element={<PlayersPage/>}/><Route path="/summary/:league" element={<SeasonPage/>}/><Route path="/summary" element={<SeasonPage/>}/><Route path="/weekly/:week" element={<WeeklyPage/>}/><Route path="/weekly" element={<WeeklyPage/>}/><Route path="/history/cup/:league" element={<HistoryPage/>}/><Route path="/history/cup" element={<HistoryPage/>}/><Route path="/history/:league" element={<HistoryPage/>}/><Route path="/history" element={<HistoryPage/>}/><Route path="/archive" element={<HistoryHub/>}/><Route path="/archive/overview" element={<ArchivePage/>}/><Route path="/archive/ask" element={<AskPage/>}/><Route path="/archive/ask/t/:threadId" element={<AskPage/>}/><Route path="/archive/ask/s/:shareId" element={<AskSavedSharePage/>}/><Route path="/archive/ask/share" element={<AskSharePage/>}/><Route path="/archive/records/:book" element={<RecordsPage/>}/><Route path="/archive/records" element={<RecordsPage/>}/><Route path="/archive/titles" element={<TitlesPage/>}/><Route path="/archive/rivals/:left/:right" element={<RivalsPage/>}/><Route path="/archive/rivals" element={<RivalsPage/>}/><Route path="/archive/managers/:name" element={<ManagerArchivePage/>}/><Route path="/archive/managers" element={<ManagersPage/>}/><Route path="/archive/draft" element={<DraftPage/>}/><Route path="/archive/weeks/:week" element={<WeekHistoryPage/>}/><Route path="/archive/weeks" element={<WeekHistoryPage/>}/><Route path="/history/ask/share" element={<RedirectPath to="/archive/ask/share"/>}/><Route path="/history/ask" element={<RedirectPath to="/archive/ask"/>}/><Route path="/history/archive/*" element={<RedirectArchive/>}/><Route path="/history/archive" element={<RedirectPath to="/archive"/>}/><Route path="/cups" element={<CupHubPage/>}/><Route path="/cups/:cupId/match/:matchId" element={<CupMatchPage/>}/><Route path="/cups/:cupId/round/:round/highlight/:manager" element={<CupPage/>}/><Route path="/cups/:cupId/round/:round" element={<CupPage/>}/><Route path="/cups/:cupId/highlight/:manager" element={<CupPage/>}/><Route path="/cups/:cupId" element={<CupPage/>}/><Route path="*" element={<NotFound/>}/></Routes></Suspense>
     </main>
     <footer className="site-footer v2-footer"><span>2026 season · ESPN scores</span><span>About every 30 seconds during games while this tab is open</span></footer>
     <TabBar />
