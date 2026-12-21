@@ -272,9 +272,13 @@ function StarterScore({ player, align, week, scoring }: { player?: RosteredPlaye
 export function CupMatchPage() {
   const { cupId = '', matchId = '' } = useParams();
   const { data } = useCompetitionData();
+  const followed = useFollowed();
   const valid = CUP_IDS.includes(cupId as CupId);
   const cup = valid ? buildCup(cupId as CupId, data) : null;
-  const located = cup?.rounds.flatMap(round => round.matches.map((match, index) => ({ round, match, index }))).find(item => item.match.id === matchId) ?? null;
+  const found = cup?.rounds.flatMap(round => round.matches.map((match, index) => ({ round, match, index }))).find(item => item.match.id === matchId) ?? null;
+  // The followed manager always plays on the left.
+  const flip = !!found && isFollowedTeam(followed, found.match.b.participant?.slug, found.match.b.participant?.teamId);
+  const located = found && flip ? { ...found, match: { ...found.match, a: found.match.b, b: found.match.a } } : found;
   const lineupSlugs = located && located.match.status !== 'bye'
     ? [...new Set((['a', 'b'] as const).flatMap(key => {
       const participant = located.match[key].participant;
@@ -349,6 +353,7 @@ export function CupMatchPage() {
 }
 
 export function LeagueMatchPage() {
+  const followed = useFollowed();
   const played = useFinishedSeriesGames();
   const { slug = '', matchId = '' } = useParams();
   const meta = LEAGUES.find(league => league.slug === slug);
@@ -367,7 +372,8 @@ export function LeagueMatchPage() {
   const matchup = matched;
   if (!matchup) return <p className="notice">Match not found. <Link to={`/tables/${slug}`}>Back to {meta.name}</Link></p>;
   const week = weekly?.week ?? data.week;
-  const lead = matchup.homeTeamId ?? matchup.awayTeamId;
+  const followedSide = [matchup.awayTeamId, matchup.homeTeamId].find(id => isFollowedTeam(followed, meta.slug, id));
+  const lead = followedSide ?? matchup.homeTeamId ?? matchup.awayTeamId;
   if (lead && week <= data.week) {
     const board: SummaryMap = {};
     for (const league of LEAGUES) if (summaries[league.slug].data) board[league.slug] = summaries[league.slug].data!;
@@ -378,9 +384,12 @@ export function LeagueMatchPage() {
     const team = teamId ? data.teams.find(item => item.id === teamId) ?? null : null;
     return { teamId, team, manager: team ? managerFor(meta.slug, team.id)?.manager ?? team.name : 'Bye' };
   };
-  const away = side(matchup.awayTeamId);
-  const home = side(matchup.homeTeamId);
-  const chance = projectedWinChance(matchup.homeProjected, matchup.awayProjected);
+  const flip = followedSide != null && followedSide === matchup.homeTeamId;
+  const away = side(flip ? matchup.homeTeamId : matchup.awayTeamId);
+  const home = side(flip ? matchup.awayTeamId : matchup.homeTeamId);
+  const awayProjected = flip ? matchup.homeProjected : matchup.awayProjected;
+  const homeProjected = flip ? matchup.awayProjected : matchup.homeProjected;
+  const chance = projectedWinChance(homeProjected, awayProjected);
   const history = finalsNote(away.manager, home.manager, 'all', played);
   const heroSide = (entry: typeof away, align: 'left' | 'right') => <div className={`hero-side ${align}`}>
     {entry.team ? <>
@@ -395,7 +404,7 @@ export function LeagueMatchPage() {
       <div className="hero-head"><span className="v2-kicker">Projected</span><span className="v2-kicker">Upcoming</span></div>
       <div className="hero-score">
         {heroSide(away, 'left')}
-        <div className="hero-numbers"><span>{points(matchup.awayProjected)}</span><span>{points(matchup.homeProjected)}</span></div>
+        <div className="hero-numbers"><span>{points(awayProjected)}</span><span>{points(homeProjected)}</span></div>
         {heroSide(home, 'right')}
       </div>
       {chance && <div className="hero-chance">
@@ -406,7 +415,7 @@ export function LeagueMatchPage() {
     {history && <Link className="finals-note" to={history.href}>{history.text}</Link>}
     <section className="match-stats" aria-label="Season comparison">
       <table className="match-compare"><caption className="sr-only">Season comparison</caption><thead><tr><th scope="col"><span className="sr-only">Stat</span></th><th scope="col">{away.manager}</th><th scope="col">{home.manager}</th></tr></thead><tbody>
-        <tr><th scope="row">Projected</th><td>{points(matchup.awayProjected)}</td><td>{points(matchup.homeProjected)}</td></tr>
+        <tr><th scope="row">Projected</th><td>{points(awayProjected)}</td><td>{points(homeProjected)}</td></tr>
         <tr><th scope="row">Record</th><td>{away.team ? record(away.team) : '—'}</td><td>{home.team ? record(home.team) : '—'}</td></tr>
         <tr><th scope="row">Avg / week</th><td>{points(weeklyAverage(away.team))}</td><td>{points(weeklyAverage(home.team))}</td></tr>
         <tr><th scope="row">League rank</th><td>{away.team?.rank != null ? `#${away.team.rank}` : '—'}</td><td>{home.team?.rank != null ? `#${home.team.rank}` : '—'}</td></tr>
