@@ -108,7 +108,7 @@ export function fallbackBackTarget(pathname: string): { to: string; label: strin
   const cup = pathname.match(/^\/cups\/([^/]+)(\/.*)?$/);
   if (cup) {
     const name = CUP_NAMES[cup[1]] ?? 'Cup';
-    if (!cup[2]) return { to: '/cups', label: 'All cups' };
+    if (!cup[2]) return { to: '/tables', label: 'Tables' };
     return { to: `/cups/${cup[1]}`, label: name };
   }
   if (pathname.startsWith('/archive/managers/')) return { to: '/archive/managers', label: 'All managers' };

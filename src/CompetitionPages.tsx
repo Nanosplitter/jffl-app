@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowDown, ArrowUp, ArrowUpRight, Trophy, Search, ArrowUpDown, ChevronLeft, ChevronRight, Copy } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpRight, Trophy, Search, ArrowUpDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { FollowedNote, useFollowed } from './account';
 import { trackPage } from './analytics';
 import { useLive, useRosters, useSummaries } from './data';
@@ -24,12 +24,13 @@ import { ScoreButton } from './ScoreButton';
 import { compareByLineup, historicalStarters, lineupWouldWin, rosterForWeek, slotLabel, type LineupMove, type LineupSwing } from './lineups';
 import { shameLabel, shameWall, type ShameGroup } from './lineupShame';
 import { usePageLabel } from './BackLink';
-import { copyEmail } from './history/emailCopy';
-import { renderWeeklyEmail, type EmailGame, type EmailSection, type WeeklyEmail } from './weeklyEmail';
+import { type EmailGame, type EmailSection, type WeeklyEmail } from './weeklyEmail';
 import { finalsNote } from './finalsRematch';
 import { useFinishedSeriesGames } from './useSeriesGames';
 import { roundSlug } from './sharePaths';
 import { weeklyWeek } from './weeklyPath';
+import { CupHero, CupTabs } from './v2/CupHero';
+import { TeamLogo } from './v2/TeamPage';
 
 const matchUrl = (cupId: string, matchId: string) => `/cups/${cupId}/match/${matchId}`;
 
@@ -220,7 +221,7 @@ export function CupPage() {
   const leagueCup = cupId !== 'jffl';
   const balanced = cup.rounds.every((round, index) => index === 0 || round.matches.length * 2 === cup.rounds[index - 1].matches.length);
   const tree = selectedRound === 'all' && (balanced || leagueCup);
-  return <><section className="page-intro"><div><p className="eyebrow">2026 SEASON <span>/</span> KNOCKOUT TOURNAMENT</p><h1>{cup.name}</h1><p className="intro-copy">{cupId === 'jffl' ? 'Two-week aggregate scores. A tie plays a third week.' : 'One-week scores. A tie plays the next week. The top six seeds receive first-round byes.'}</p></div>{cup.champion && <span className={`champion-pill ${leagueInk(cup.champion.slug)} ${isFollowedTeam(followed, cup.champion.slug, cup.champion.teamId) ? 'followed' : ''}`}><Trophy size={20} />{cup.champion.manager}<FollowedNote on={isFollowedTeam(followed, cup.champion.slug, cup.champion.teamId)} /></span>}</section><UpdateStrip data={data} />
+  return <div className="v2-page v2-cup"><div className="v2-title"><h1>Cups</h1><span className="v2-muted">{cupId === 'jffl' ? 'Two-week ties' : 'One-week ties'}</span></div><CupTabs cupId={cupId} /><CupHero cup={cup} data={data} />
     <div className="bracket-controls"><ManagerHighlight participants={participants} highlighted={highlighted} onChange={key => { const person = MANAGERS.find(item => item.key === key); const base = roundParam ? `/cups/${cupId}/round/${roundParam}` : `/cups/${cupId}`; navigate(person ? `${base}/highlight/${encodeURIComponent(person.manager)}` : base); }} />{selectedRound !== 'all' && <Link className="round-back" to={highlighted ? `/cups/${cupId}/highlight/${encodeURIComponent(managerName)}` : `/cups/${cupId}`}>Full bracket</Link>}</div>
     <div className={`bracket-scroll ${selectedRound !== 'all' ? 'single-round' : tree ? 'bracket-tree' : 'bracket-flow'}${leagueCup && tree ? ' league-bracket' : ''}`} tabIndex={0} role="region" aria-label={selectedRound === 'all' ? `${cup.name} full bracket. Scroll horizontally to see later rounds.` : `${cup.name} selected round`}><div className="bracket-columns">{cup.rounds.map((round, roundIndex) => {
       if (selectedRound !== 'all' && String(roundIndex) !== selectedRound) return null;
@@ -233,8 +234,8 @@ export function CupPage() {
         return tree ? <div className={`bracket-slot${leagueCup && roundIndex === 0 ? ' play-in' : ''}`} key={match.id}>{card}</div> : card;
       })}</div></section>;
     })}</div></div>
-    <p className="source-note">Live and completed leg scores come from ESPN. They refresh about every 30 seconds while games are on and this tab is open, and slow down when the slate is quiet. Missing or future scores remain blank. A level tie plays the next week. A second tie is an old fashioned duel.</p>
-  </>;
+    <details className="explainer"><summary>How the cups work</summary><p>Your ESPN score counts in your regular league matchup and in any cup tie scheduled for that week. JFFL Cup totals combine two weeks; league cups use one week. The top six seeds in a league cup get first-round byes.</p><p>Winners advance only after every scoring leg is final. A level tie plays again the next week. If that replay is also level, they settle it with an old fashioned duel.</p></details>
+  </div>;
 }
 
 function MatchIdentity({ participant, team, seed, title, align }: { participant: CupMatch['a']['participant']; team: { logoUrl?: string | null; name: string } | null; seed: number | null; title: string; align: 'left' | 'right' }) {
@@ -789,9 +790,8 @@ function emailGames(games: { upset: boolean; sides: { name: string; slug: string
 
 function ShameBoard({ groups, empty }: { groups: ShameGroup[] | null; empty: string | null }) {
   const followed = useFollowed();
-  return <section className="surface week-board shame-board">
-    <div className="surface-heading"><h2>Wall of shame</h2></div>
-    <p className="could-note">Someone left a player who was out, on injured reserve, or on a bye in their starting lineup.</p>
+  return <section className="v2-card v2-week-section shame-board">
+    <header><h2 className="v2-h2">Wall of shame</h2>{groups && groups.length > 0 && <span className="v2-muted">{groups.length} {groups.length === 1 ? 'manager' : 'managers'}</span>}</header>
     {groups?.length ? <ul className="shame-list">{groups.map(group => {
       const on = isFollowedTeam(followed, group.slug, group.teamId);
       return <li key={`${group.slug}-${group.teamId}`}>
@@ -819,8 +819,6 @@ export function WeeklyPage() {
   const currentWeek=Math.max(0,...Object.values(data).map(summary=>summary?.week??0));
   const week=weeklyWeek(weekParam ?? params.get('week') ?? undefined, currentWeek);
   usePageLabel(week ? `Week ${week}` : 'Weekly roundup');
-  const [emailNote, setEmailNote] = useState('');
-  useEffect(() => { setEmailNote(''); }, [week]);
   const states=useRosters(LEAGUES.map(meta=>meta.slug));
   const live = useLive(LEAGUES.map(meta => meta.slug));
   const [now, setNow] = useState(() => Date.now());
@@ -896,13 +894,6 @@ export function WeeklyPage() {
     bench:bench.map(row=>({player:row.player.name, score:points(row.score), managers:row.spots.map(spot=>named(spot.slug, spot.player.teamId))})),
     benchEmpty:!rostersReady?'Loading lineups…':!lineupsReady?missingLineups:bench.length?null:'No scores yet.',
   };
-  const copyWeek=async()=>{
-    try {
-      const rendered=renderWeeklyEmail(email);
-      const ok=await copyEmail(rendered.html, rendered.plain);
-      setEmailNote(ok?'Copied. Paste it into the email.':'Could not copy. Try again.');
-    } catch { setEmailNote('Could not copy. Try again.'); }
-  };
   const canonical = week > 0 ? `/weekly/${week}` : '';
   const here = weekParam ? `/weekly/${weekParam}` : '/weekly';
   const redirecting = Boolean(canonical && (here !== canonical || params.toString()));
@@ -912,34 +903,29 @@ export function WeeklyPage() {
     trackPage('/weekly', '', { force: true });
   }, [settled, redirecting, weekParam]);
   if (redirecting) return <Navigate to={canonical} replace />;
-  return <><SectionNav/><section className="page-intro"><div><p className="eyebrow">2026 SEASON <span>/</span> WEEKLY ROUNDUP</p><h1>Week {week||'—'}</h1><p className="intro-copy">{allFinal?'Final ESPN scores and scoring extremes.':'Live scores. Leads and scoring extremes remain provisional.'}</p><div className="email-copy-row"><button type="button" className="email-copy" onClick={() => void copyWeek()} disabled={!week}><Copy size={15} aria-hidden="true" />Copy for email</button>{emailNote && <p className="email-copy-note" role="status">{emailNote}</p>}</div></div><WeekNav week={week} count={currentWeek} /></section><UpdateStrip data={data}/>
-    <div className="recap-metrics week-recap">
-      <article><p className="eyebrow">High scorer</p>{scores[0] ? <WeekFace data={data} slug={scores[0].slug} id={scores[0].id} score={scores[0].score} /> : <strong>—</strong>}{scores[0] && <span className={`league-label ${scores[0].slug}`}>{leagueName(scores[0].slug)}</span>}</article>
-      <article><p className="eyebrow">{email.extremes[1].label}</p>{winners[0] ? <WeekFace data={data} slug={winners[0].slug} id={winners[0].id} score={winners[0].score} /> : <strong>—</strong>}{winners[0] && <span className={`league-label ${winners[0].slug}`}>{leagueName(winners[0].slug)}</span>}</article>
-      <article><p className="eyebrow">{email.extremes[2].label}</p>{losers[0] ? <WeekFace data={data} slug={losers[0].slug} id={losers[0].id} score={losers[0].score} /> : <strong>—</strong>}{losers[0] && <span className={`league-label ${losers[0].slug}`}>{leagueName(losers[0].slug)}</span>}</article>
-      <article><header className="week-card-head"><p className="eyebrow">{email.extremes[3].label}</p><strong>{margins[0] ? `${points(margins[0].margin)} pts` : '—'}</strong></header>{margins[0] && <WeekPair data={data} slug={margins[0].slug} id={margins[0].id} homeId={margins[0].homeTeamId} awayId={margins[0].awayTeamId} homeScore={margins[0].homeScore} awayScore={margins[0].awayScore} />}</article>
-      <article><header className="week-card-head"><p className="eyebrow">{email.extremes[4].label}</p><strong>{margins.at(-1) ? `${points(margins.at(-1)!.margin)} pts` : '—'}</strong></header>{margins.at(-1) && <WeekPair data={data} slug={margins.at(-1)!.slug} id={margins.at(-1)!.id} homeId={margins.at(-1)!.homeTeamId} awayId={margins.at(-1)!.awayTeamId} homeScore={margins.at(-1)!.homeScore} awayScore={margins.at(-1)!.awayScore} />}</article>
-      <article className="week-club-card"><header className="week-card-head"><p className="eyebrow">100+ club</p><span>{hundred.length} {hundred.length === 1 ? 'team' : 'teams'}</span></header><ul className="week-club">{hundred.map(row => {
+  const extreme = (label: string, row: typeof scores[number] | undefined) => <article className="v2-card v2-week-stat"><span className="v2-kicker">{label}</span>{row ? <WeekFace data={data} slug={row.slug} id={row.id} score={row.score} /> : <strong>—</strong>}</article>;
+  const gap = (label: string, row: typeof margins[number] | undefined) => <article className="v2-card v2-week-stat"><header><span className="v2-kicker">{label}</span><strong>{row ? `${points(row.margin)} ${row.margin === 1 ? 'pt' : 'pts'}` : '—'}</strong></header>{row && <WeekPair data={data} slug={row.slug} id={row.id} homeId={row.homeTeamId} awayId={row.awayTeamId} homeScore={row.homeScore} awayScore={row.awayScore} />}</article>;
+  return <div className="v2-page v2-weekly">
+    <div className="v2-week-head"><div><span className="v2-kicker">Weekly roundup</span><h1>Week {week||'—'}</h1></div>{week > 0 && <span className={allFinal ? 'v2-kicker' : 'v2-live'}>{allFinal ? 'Final' : <><span aria-hidden="true" />Live</>}</span>}</div>
+    <WeekNav week={week} count={currentWeek} />
+    <UpdateStrip data={data}/>
+    <div className="v2-week-grid">
+      <article className="v2-card v2-week-top"><span className="v2-kicker">High scorer</span>{scores[0] ? <WeekFace data={data} slug={scores[0].slug} id={scores[0].id} score={scores[0].score} /> : <strong>—</strong>}</article>
+      {extreme(email.extremes[1].label, winners[0])}
+      {extreme(email.extremes[2].label, losers[0])}
+      {gap(email.extremes[4].label, margins.at(-1))}
+      {gap(email.extremes[3].label, margins[0])}
+      <article className="v2-card v2-week-club-card"><header><h2 className="v2-h2">100+ club</h2><span className="v2-muted">{hundred.length} {hundred.length === 1 ? 'team' : 'teams'}</span></header><ul className="v2-club">{hundred.map(row => {
         const team = sideTeam(data, row.slug, row.id);
         const on = isFollowedTeam(followed, row.slug, row.id);
-        return <li key={`${row.slug}-${row.id}`} className={on ? 'followed' : undefined}><Link to={teamUrl(row.slug, row.id)}>
-          <TeamMark logoUrl={team?.logoUrl} />
-          <span className="week-who">
-            <span className={`week-name ${leagueInk(row.slug)} ${on ? 'followed-name' : ''}`}>{managerFor(row.slug, row.id)?.manager ?? 'Team'}<FollowedNote on={on} /></span>
-            {team?.name && <span className="week-team">{team.name}</span>}
-          </span>
+        return <li key={`${row.slug}-${row.id}`}><Link to={teamUrl(row.slug, row.id)} className={on ? 'followed' : undefined}>
+          <TeamLogo team={{ name: team?.name ?? '', logoUrl: team?.logoUrl ?? null }} size={22} />
+          <span>{managerFor(row.slug, row.id)?.manager ?? 'Team'}</span>
           <b>{points(row.score)}</b>
         </Link></li>;
       })}</ul></article>
     </div>
-    <div className="week-slates">
-      <div className="week-slate-row">{leagueSlates.map(slate => <ResultSlate key={slate.title} {...slate} />)}</div>
-      {cupSlates.some(slate => slate.games.length > 0) && <div className="week-slate-row week-slate-cups">{cupSlates.filter(slate => slate.games.length > 0).map(slate => <ResultSlate key={slate.title} {...slate} />)}</div>}
-      {cupSlates.some(slate => slate.games.length === 0) && <p className="result-note">{cupSlates.every(slate => slate.games.length === 0) ? 'No cup matches this week.' : <>No matches this week: {cupSlates.filter(slate => slate.games.length === 0).map((slate, index) => <span key={slate.title}>{index > 0 && ', '}<span className={slate.ink}>{slate.title}</span></span>)}.</>}</p>}
-      <p className="result-note">An upset is a final result flipped by a score at least 15 points off its ESPN projection.</p>
-    </div>
-    <ShameBoard groups={shameGroups} empty={shameEmpty} />
-    <section className="surface week-board could-have-board"><div className="surface-heading"><h2>Could have had ’em</h2></div><p className="could-note">Hindsight is always 20/20. The fewest start and bench moves that turn a loss or a tie into a win.</p>{!rostersReady?<p className="empty-inline">Loading lineups…</p>:!lineupsReady?<p className="empty-inline">{missingLineups}</p>:swings.length?<ul className="could-have">{swings.map(swing=>{
+    <section className="v2-card v2-week-section could-have-board"><header><h2 className="v2-h2">Could have had ’em</h2>{swings.length > 0 && <span className="v2-muted">{swings.length} {swings.length === 1 ? 'result' : 'results'}</span>}</header>{!rostersReady?<p className="empty-inline">Loading lineups…</p>:!lineupsReady?<p className="empty-inline">{missingLineups}</p>:swings.length?<ul className="could-have">{swings.map(swing=>{
       const manager=managerFor(swing.slug, swing.teamId)?.manager??'Team';
       const opponent=managerFor(swing.slug, swing.opponentId)?.manager??'Team';
       return <li key={`${swing.slug}-${swing.teamId}`}>
@@ -951,17 +937,23 @@ export function WeeklyPage() {
         {swing.swaps.map(swap => <div className="swap-row" key={`${swap.start.id}-${swap.sit.id}`}><SwapPlayer player={swap.sit} tone="out" /><span className="swap-arrow" aria-hidden="true">→</span><span className="sr-only"> could have started </span><SwapPlayer player={swap.start} tone="in" /></div>)}
       </li>;
     })}</ul>:<p className="empty-inline">No one was a move or two away.</p>}</section>
-    <section className="surface week-board"><div className="surface-heading"><h2>Scoring leaderboard</h2></div><div className="table-scroll" tabIndex={0} role="region" aria-label="Weekly scoring leaderboard"><table className="week-leaderboard"><thead><tr><th>#</th><th>Manager</th><th>Points</th><th>Matchup</th></tr></thead><tbody>{scores.map((row, index) => {
+    <ShameBoard groups={shameGroups} empty={shameEmpty} />
+    <section className="v2-card v2-week-section week-board"><header><h2 className="v2-h2">Every score</h2></header><div className="table-scroll" tabIndex={0} role="region" aria-label="Weekly scoring leaderboard"><table className="week-leaderboard"><thead><tr><th>#</th><th>Manager</th><th>Points</th><th>Matchup</th></tr></thead><tbody>{scores.map((row, index) => {
       const ahead = row.opponent !== null && row.score > row.opponent;
       const behind = row.opponent !== null && row.score < row.opponent;
       const result = row.opponent === null ? '—' : !ahead && !behind ? row.final ? 'Tie' : 'Level' : ahead ? row.final ? 'Won' : 'Leading' : row.final ? 'Lost' : 'Trailing';
       const on = isFollowedTeam(followed, row.slug, row.id);
-      return <tr key={`${row.slug}-${row.id}`} className={on ? 'followed' : undefined}><td className="rank">{index + 1}</td><td><Link className={`manager-link team-identity league-ink ${row.slug} ${on ? 'followed-name' : ''}`} to={teamUrl(row.slug, row.id)}><TeamMark logoUrl={sideTeam(data, row.slug, row.id)?.logoUrl} />{managerFor(row.slug, row.id)?.manager ?? 'Team'}<span className="sr-only">, {leagueName(row.slug)}</span><FollowedNote on={on} /></Link></td><td className="week-points"><span className="week-score"><span className="numeric emphasis">{points(row.score)}{row.score >= 100 && <span className="hundred-tag">100+</span>}</span><span className="week-bar" data-league={row.slug} aria-hidden="true"><span style={{ width: peak > 0 ? `${Math.round(row.score / peak * 100)}%` : '0%' }} /></span></span></td><td className={ahead ? 'week-result win' : behind ? 'week-result loss' : 'muted'}>{result}</td></tr>;
+      return <tr key={`${row.slug}-${row.id}`} className={on ? 'followed' : undefined}><td className="rank">{index + 1}</td><td><Link className={`manager-link team-identity league-ink ${row.slug} ${on ? 'followed-name' : ''}`} to={teamUrl(row.slug, row.id)}><TeamMark logoUrl={sideTeam(data, row.slug, row.id)?.logoUrl} />{managerFor(row.slug, row.id)?.manager ?? 'Team'}<span className="sr-only">, {leagueName(row.slug)}</span><FollowedNote on={on} /></Link></td><td className="week-points"><span className="week-score"><span className="numeric emphasis">{points(row.score)}</span><span className="week-bar" data-league={row.slug} aria-hidden="true"><span style={{ width: peak > 0 ? `${Math.round(row.score / peak * 100)}%` : '0%' }} /></span></span></td><td className={ahead ? 'week-result win' : behind ? 'week-result loss' : 'muted'}>{result}</td></tr>;
     })}</tbody></table></div></section>
+    <h2 className="v2-h2">Results</h2>
+    <div className="week-slates">
+      <div className="week-slate-row">{leagueSlates.map(slate => <ResultSlate key={slate.title} {...slate} />)}</div>
+      {cupSlates.some(slate => slate.games.length > 0) && <div className="week-slate-row week-slate-cups">{cupSlates.filter(slate => slate.games.length > 0).map(slate => <ResultSlate key={slate.title} {...slate} />)}</div>}
+      {cupSlates.some(slate => slate.games.length === 0) && <p className="result-note">{cupSlates.every(slate => slate.games.length === 0) ? 'No cup matches this week.' : <>No matches this week: {cupSlates.filter(slate => slate.games.length === 0).map((slate, index) => <span key={slate.title}>{index > 0 && ', '}<span className={slate.ink}>{slate.title}</span></span>)}.</>}</p>}
+    </div>
     <StandoutBoard title="Top starting-player performances" rows={standouts} ready={rostersReady} empty={lineupsReady ? undefined : missingLineups} />
     <StandoutBoard title="Top bench performances" rows={bench} ready={rostersReady} empty={lineupsReady ? undefined : missingLineups} />
-    <p className="source-note">The smallest margin excludes tied games. Completed weeks use ESPN’s corrected scores; live-week winners and losers are shown as leaders and trailers. The wall of shame keeps an OUT or injured-reserve starter from the last update before that player’s kickoff, and a bye starter once the week’s last kickoff has passed. A missing score is not an absence.</p>
-  </>;
+  </div>;
 }
 
 function HistoryBoard({ rows, view }: { rows: ManagerReference[]; view: 'trophies' | 'cup' }) {
