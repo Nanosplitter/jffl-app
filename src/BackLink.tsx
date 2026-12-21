@@ -188,7 +188,7 @@ export function SiteBack() {
   useSyncExternalStore(subscribe, currentVersion, currentVersion);
   const path = `${location.pathname}${location.search}`;
   // The bottom tabs are the way between the four main pages, so they carry no back link.
-  if (/^\/(?:tables(?:\/[^/]+)?|archive|archive\/ask)?$/.test(location.pathname)) return null;
+  if (/^\/(?:tables(?:\/[^/]+)?|archive|archive\/ask|players(?:\/(?:premier|championship|league-one))?(?:\/available)?)?$/.test(location.pathname)) return null;
   const state = loadTrail();
   const crumb = state.here === path ? state.stack.at(-1) ?? null : null;
   const fallback = crumb ? null : fallbackBackTarget(location.pathname);
