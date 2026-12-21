@@ -4,7 +4,7 @@ import { REGULAR_SEASON_WEEKS, tableRank } from './tableBands.ts';
 
 type Status = 'live' | 'final' | 'pending';
 export interface PlayoffSeed { seed: number; teamId: string; manager: string }
-export interface PlayoffGame { a: PlayoffSeed[]; b: PlayoffSeed[]; aScore: number | null; bScore: number | null; status: Status | null; winner: PlayoffSeed | null; matchId: string | null }
+export interface PlayoffGame { a: PlayoffSeed[]; b: PlayoffSeed[]; aScore: number | null; bScore: number | null; aProjected: number | null; bProjected: number | null; status: Status | null; winner: PlayoffSeed | null; matchId: string | null }
 export interface PlayoffRound { name: string; week: number; games: PlayoffGame[] }
 
 const QUARTERS: [number, number][] = [[1, 8], [4, 5], [2, 7], [3, 6]];
@@ -19,14 +19,19 @@ export function playoffBracket(data: LeagueSummary): PlayoffRound[] {
   }
   const games = (data.weeklyMatchups ?? []);
   const play = (week: number, a: PlayoffSeed[], b: PlayoffSeed[]): PlayoffGame => {
-    if (a.length !== 1 || b.length !== 1) return { a, b, aScore: null, bScore: null, status: null, winner: null, matchId: null };
+    if (a.length !== 1 || b.length !== 1) return { a, b, aScore: null, bScore: null, aProjected: null, bProjected: null, status: null, winner: null, matchId: null };
     const game = games.find(item => item.week === week && [item.homeTeamId, item.awayTeamId].includes(a[0].teamId) && [item.homeTeamId, item.awayTeamId].includes(b[0].teamId));
-    if (!game) return { a, b, aScore: null, bScore: null, status: null, winner: null, matchId: null };
+    if (!game) return { a, b, aScore: null, bScore: null, aProjected: null, bProjected: null, status: null, winner: null, matchId: null };
     const aHome = game.homeTeamId === a[0].teamId;
     const aScore = aHome ? game.homeScore : game.awayScore;
     const bScore = aHome ? game.awayScore : game.homeScore;
+    const board = (data.matchups ?? []).find(item => item.homeTeamId === game.homeTeamId && item.awayTeamId === game.awayTeamId && data.week === week);
+    const homeProjected = board?.homeProjected ?? game.homeProjected ?? null;
+    const awayProjected = board?.awayProjected ?? game.awayProjected ?? null;
+    const aProjected = aHome ? homeProjected : awayProjected;
+    const bProjected = aHome ? awayProjected : homeProjected;
     const winner = game.status === 'final' && aScore != null && bScore != null && aScore !== bScore ? (aScore > bScore ? a[0] : b[0]) : null;
-    return { a, b, aScore, bScore, status: game.status, winner, matchId: game.id };
+    return { a, b, aScore, bScore, aProjected, bProjected, status: game.status, winner, matchId: game.id };
   };
   const side = (game: PlayoffGame) => game.winner ? [game.winner] : [...game.a, ...game.b];
   const week = REGULAR_SEASON_WEEKS + 1;
