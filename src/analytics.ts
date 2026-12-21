@@ -20,7 +20,7 @@ export function screenName(pathname: string) {
   if (root === 'cups') return b === 'match' ? 'Cup match' : 'Cups';
   if (root === 'history') return a === 'cup' ? 'Cup history' : 'History';
   if (root === 'archive') {
-    if (a === 'ask') return 'Ask the archive';
+    if (a === 'ask') return 'JAI';
     if (a === 'records') return 'Record book';
     if (a === 'titles') return 'Titles';
     if (a === 'rivals') return 'Rivals';
@@ -204,7 +204,8 @@ function client() {
 function reportsAnalytics() {
   if (typeof window === 'undefined' || import.meta.env.DEV) return false;
   const host = window.location.hostname;
-  return host !== 'localhost' && host !== '127.0.0.1' && host !== '::1' && host !== '[::1]' && !host.endsWith('.local');
+  // Firebase preview channels (name--channel-hash.web.app) stay out of the live numbers.
+  return !host.includes('--') && host !== 'localhost' && host !== '127.0.0.1' && host !== '::1' && host !== '[::1]' && !host.endsWith('.local');
 }
 
 async function load(): Promise<AnalyticsApi | null> {

@@ -76,7 +76,7 @@ test('fallback names follow the route', () => {
   assert.equal(fallbackBackLabel('/archive/records'), 'Record book');
   assert.equal(fallbackBackLabel('/archive/records/jffl'), 'Record book');
   assert.equal(fallbackBackLabel('/archive/rivals/SeanT/Wayne'), 'SeanT vs Wayne');
-  assert.equal(fallbackBackLabel('/history/cup'), 'JFFL Cup history');
+  assert.equal(fallbackBackLabel('/history/cup'), 'Trophies');
   assert.equal(fallbackBackLabel('/players/premier'), 'Players');
   assert.equal(fallbackBackLabel('/cups/jffl/round/round-2'), 'JFFL Cup round');
 });
@@ -85,8 +85,8 @@ test('a direct visit still has a sensible place to go', () => {
   assert.equal(fallbackBackTarget('/'), null);
   assert.equal(fallbackBackTarget('/weekly'), null);
   assert.equal(fallbackBackTarget('/weekly/4'), null);
-  assert.deepEqual(fallbackBackTarget('/league/premier'), { to: '/', label: 'All leagues' });
-  assert.deepEqual(fallbackBackTarget('/league/premier/match/4-0'), { to: '/league/premier', label: 'Premier League' });
+  assert.deepEqual(fallbackBackTarget('/league/premier'), { to: '/tables', label: 'Tables' });
+  assert.deepEqual(fallbackBackTarget('/league/premier/match/4-0'), { to: '/tables/premier', label: 'Premier League' });
   assert.deepEqual(fallbackBackTarget('/archive/managers/Jeff'), { to: '/archive/managers', label: 'All managers' });
-  assert.deepEqual(fallbackBackTarget('/archive/records'), { to: '/archive', label: 'Archive' });
+  assert.deepEqual(fallbackBackTarget('/archive/records'), { to: '/archive', label: 'History' });
 });

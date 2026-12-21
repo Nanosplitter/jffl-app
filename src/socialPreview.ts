@@ -235,7 +235,7 @@ export function resolvePreview(pathname: string, search = '', data: PreviewData 
   if (root === 'archive' && !a) return finish(sectionCard('archive', '/archive', 'League archive', 'JFFL history from 2002', 'Seasons, records, titles, rivalries, drafts, and weeks from the commissioner archive.', 'Archive'));
   if (root === 'archive' && a === 'ask' && b === 't') return finish(privateChatCard());
   if (root === 'archive' && a === 'ask' && b === 's') return finish(shareCard(path, data.share));
-  if (root === 'archive' && a === 'ask') return finish(sectionCard('ask', '/archive/ask', 'Ask the archive', 'Ask the archive', 'Questions about JFFL history from 2002 through the current season, answered from the league record.', 'Archive'));
+  if (root === 'archive' && a === 'ask') return finish(sectionCard('ask', '/archive/ask', 'JAI', 'JAI', 'Questions about JFFL history from 2002 through the current season, answered from the league record.', 'Archive'));
   if (root === 'archive' && a === 'records' && b && BOOKS[b]) return finish(sectionCard('archive', `/archive/records/${b}`, 'Record book', BOOKS[b], 'The record book kept from the commissioner archive and finished games.', 'Archive'));
   if (root === 'archive' && a === 'records') return finish(sectionCard('archive', '/archive/records', 'Record book', 'JFFL record book', 'Weekly scores, cup totals, and Superbowl records.', 'Archive'));
   if (root === 'archive' && a === 'titles') return finish(sectionCard('archive', '/archive/titles', 'Titles', 'Titles since 2002', 'Season rank, Superbowl, and cup titles by year.', 'Archive'));
@@ -415,18 +415,18 @@ function historyCard(leagues: SummaryMap): Omit<SocialPreview, 'imagePath' | 've
 }
 
 function privateChatCard(): Omit<SocialPreview, 'imagePath' | 'version'> {
-  return storyCard('private', '/archive/ask', 'Ask the archive', 'Saved chat', 'A private Ask the archive chat. The conversation stays with the signed-in account.', 'Private', '#3ec0f0', true, 'noindex');
+  return storyCard('private', '/archive/ask', 'JAI', 'Saved chat', 'A private JAI chat. The conversation stays with the signed-in account.', 'Private', '#3ec0f0', true, 'noindex');
 }
 
 function sampleAskCard(path: string): Omit<SocialPreview, 'imagePath' | 'version'> {
   const excerpt = cupTitleExcerpt();
-  return { ...storyCard('sample', path, 'Ask the archive', ASK_SAMPLE_TITLE, excerpt, 'Shared answer', '#3ec0f0', true, 'noindex'), description: excerpt };
+  return { ...storyCard('sample', path, 'JAI', ASK_SAMPLE_TITLE, excerpt, 'Shared answer', '#3ec0f0', true, 'noindex'), description: excerpt };
 }
 
 function shareCard(path: string, share: PreviewData['share']): Omit<SocialPreview, 'imagePath' | 'version'> & { versionSource?: string } {
   const title = oneLine(share?.title ?? '');
   const excerpt = answerExcerpt(share?.excerpt ?? '');
-  const card = storyCard('ask-share', path, 'Ask the archive', title || 'Shared answer', 'A shared answer from Ask the archive.', 'Shared answer', '#3ec0f0', true, 'index', share?.createdAt ?? title);
+  const card = storyCard('ask-share', path, 'JAI', title || 'Shared answer', 'A shared answer from JAI.', 'Shared answer', '#3ec0f0', true, 'index', share?.createdAt ?? title);
   return excerpt ? { ...card, subline: excerpt, versionSource: `${card.versionSource}|${excerpt}` } : card;
 }
 
@@ -1130,7 +1130,7 @@ function nflOpponent(proTeam: string, week: number, games: NonNullable<PreviewDa
 function cupTitleExcerpt() {
   const ranked = [...MANAGERS].sort((a, b) => b.cupTitles - a.cupTitles || a.manager.localeCompare(b.manager));
   const top = ranked[0];
-  if (!top?.cupTitles) return 'A shared answer from Ask the archive.';
+  if (!top?.cupTitles) return 'A shared answer from JAI.';
   const tied = ranked.filter(item => item.cupTitles === top.cupTitles);
   if (tied.length > 1) return `${tied.map(item => item.manager).join(' and ')} lead the JFFL Cup with ${top.cupTitles} titles.`;
   return `${top.manager} has the most JFFL Cup titles, with ${top.cupTitles}.`;

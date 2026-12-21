@@ -24,7 +24,7 @@ test('names the main pages people open', () => {
   assert.equal(screenName('/history/cup/premier'), 'Cup history');
   assert.equal(screenName('/history/premier'), 'History');
   assert.equal(screenName('/archive'), 'Archive');
-  assert.equal(screenName('/archive/ask/t/abc'), 'Ask the archive');
+  assert.equal(screenName('/archive/ask/t/abc'), 'JAI');
   assert.equal(screenName('/archive/records/scoring'), 'Record book');
   assert.equal(screenName('/archive/titles'), 'Titles');
   assert.equal(screenName('/archive/rivals/a/b'), 'Rivals');
@@ -46,7 +46,7 @@ test('names the exact screen and the league it belongs to', () => {
   assert.deepEqual(pageContext('/players/4249084'), { screen: 'Player · 4249084', screenClass: 'Player', contentGroup: 'Players', league: '', ...blank });
   assert.deepEqual(pageContext('/cups/jffl/round/round-2/highlight/Ada'), { screen: 'Cup · JFFL Cup · round-2 · Ada', screenClass: 'Cups', contentGroup: 'Cups', league: '', ...blank });
   assert.deepEqual(pageContext('/cups/premier/match/12'), { screen: 'Cup match · Premier Cup · 12', screenClass: 'Cup match', contentGroup: 'Cups', league: 'premier', ...blank });
-  assert.deepEqual(pageContext('/archive/ask/t/abc'), { screen: 'Saved chat', screenClass: 'Ask the archive', contentGroup: 'Archive', league: '', ...blank });
+  assert.deepEqual(pageContext('/archive/ask/t/abc'), { screen: 'Saved chat', screenClass: 'JAI', contentGroup: 'Archive', league: '', ...blank });
   assert.deepEqual(pageContext('/archive/managers/Ada%20Lovelace'), { screen: 'Manager · Ada Lovelace', screenClass: 'Manager', contentGroup: 'Archive', league: '', ...blank });
   assert.deepEqual(pageContext('/weekly/4'), { screen: 'Week 4', screenClass: 'Weekly roundup', contentGroup: 'Weekly', league: '', manager: '', week: '4' });
   assert.deepEqual(pageContext('/archive/weeks/3'), { screen: 'Week 3 in history', screenClass: 'Week in history', contentGroup: 'Archive', league: '', manager: '', week: '3' });

@@ -58,12 +58,12 @@ export function fallbackBackLabel(pathname: string) {
   if (pathname === '/') return 'Home';
   const weekly = pathname.match(/^\/weekly(?:\/(\d+))?$/);
   if (weekly) return weekly[1] ? `Week ${weekly[1]}` : 'Weekly roundup';
-  if (pathname === '/summary' || pathname.startsWith('/summary/')) return 'Standings';
+  if (pathname === '/tables' || pathname.startsWith('/tables/')) return 'Tables';
   if (pathname === '/players' || pathname === '/players/available' || (pathname.startsWith('/players/') && LEAGUE_NAMES[pathname.split('/')[2] ?? ''])) return 'Players';
   if (pathname.startsWith('/players/')) return 'Player';
   if (pathname === '/cups') return 'Cups';
-  if (pathname.startsWith('/history/cup')) return 'JFFL Cup history';
-  if (pathname === '/history' || pathname.startsWith('/history/')) return 'Trophies & history';
+  if (pathname.startsWith('/history/cup')) return 'Trophies';
+  if (pathname === '/history' || pathname.startsWith('/history/')) return 'Trophies';
   if (pathname.startsWith('/archive/records')) return 'Record book';
   const rivals = pathname.match(/^\/archive\/rivals\/([^/]+)\/([^/]+)$/);
   if (rivals) return `${decodeURIComponent(rivals[1])} vs ${decodeURIComponent(rivals[2])}`;
@@ -73,9 +73,9 @@ export function fallbackBackLabel(pathname: string) {
   const historyWeek = pathname.match(/^\/archive\/weeks(?:\/(\d+))?$/);
   if (historyWeek) return historyWeek[1] ? `Week ${historyWeek[1]} in history` : 'Week in history';
   if (pathname === '/archive/ask/share') return 'Shared answer';
-  if (pathname === '/archive/ask') return 'Ask the archive';
+  if (pathname === '/archive/ask') return 'JAI';
   if (pathname === '/archive/managers') return 'Managers';
-  if (pathname.startsWith('/archive')) return 'Archive';
+  if (pathname.startsWith('/archive')) return 'History';
   const leagueSlug = pathname.match(/^\/league\/([^/]+)/)?.[1];
   const leagueName = leagueSlug ? LEAGUE_NAMES[leagueSlug] : undefined;
   if (leagueName) {
@@ -95,23 +95,23 @@ export function fallbackBackLabel(pathname: string) {
 
 /** Where a direct visit goes back, when nobody opened this page from inside the site. */
 export function fallbackBackTarget(pathname: string): { to: string; label: string } | null {
+  if (pathname === '/archive/ask' || pathname.startsWith('/archive/ask/t/')) return null;
   const league = pathname.match(/^\/league\/([^/]+)(\/.*)?$/);
   if (league) {
     const name = LEAGUE_NAMES[league[1]];
     if (!name) return { to: '/', label: 'Home' };
-    if (!league[2]) return { to: '/', label: 'All leagues' };
-    return { to: `/league/${league[1]}`, label: name };
+    if (!league[2]) return { to: '/tables', label: 'Tables' };
+    return { to: `/tables/${league[1]}`, label: name };
   }
-  if (/^\/summary\/[^/]+$/.test(pathname)) return { to: '/summary', label: 'Standings' };
-  if (pathname.startsWith('/history/')) return { to: '/history', label: 'Trophies & history' };
+  if (pathname.startsWith('/history/')) return { to: '/history', label: 'Trophies' };
   if (pathname.startsWith('/players/')) return { to: '/players', label: 'Players' };
   const cup = pathname.match(/^\/cups\/([^/]+)(\/.*)?$/);
   if (cup) {
     const name = CUP_NAMES[cup[1]] ?? 'Cup';
-    if (!cup[2]) return { to: '/cups', label: 'All cups' };
+    if (!cup[2]) return { to: '/tables', label: 'Tables' };
     return { to: `/cups/${cup[1]}`, label: name };
   }
   if (pathname.startsWith('/archive/managers/')) return { to: '/archive/managers', label: 'All managers' };
-  if (pathname.startsWith('/archive/')) return { to: '/archive', label: 'Archive' };
+  if (pathname.startsWith('/archive/')) return { to: '/archive', label: 'History' };
   return null;
 }

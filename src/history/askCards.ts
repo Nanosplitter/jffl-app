@@ -197,7 +197,7 @@ export function describeCard(summaries: SummaryMap, spec: CardSpec): CardText | 
   return {
     title: `${leagueName(spec.league)} standings`,
     facts: `${leagueName(spec.league)} after week ${summary.completedWeeks ?? summary.week - 1}: ${order.map(team => `${team.rank ?? '?'}. ${managerOf(spec.league, team.id, summary)} ${recordOf(team)}`).join(', ')}`,
-    url: `/league/${spec.league}`,
+    url: `/tables/${spec.league}`,
   };
 }
 

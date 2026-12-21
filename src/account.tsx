@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { needsPopupSignIn } from './authDomain';
 import { getAuth, getRedirectResult, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signInWithRedirect, signOut, type User } from 'firebase/auth';
 import { deleteDoc, doc, getFirestore, onSnapshot, setDoc } from 'firebase/firestore';
 import { identifyUser, setFollowedLeague, trackFollow, trackSignIn } from './analytics';
@@ -124,7 +125,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       setError(null);
       const auth = getAuth(app);
       const provider = new GoogleAuthProvider();
-      const narrow = typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches;
+      const narrow = typeof window !== 'undefined' && window.matchMedia('(max-width: 720px)').matches && !needsPopupSignIn(window.location.hostname);
       try {
         if (narrow) {
           await signInWithRedirect(auth, provider);

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Activity, ArrowRight, ArrowUpRight, ChevronLeft, ChevronRight, ExternalLink, Search, Shield, Sun, Moon } from 'lucide-react';
 import { AccountButton, FollowedNote, FollowPrompt, useFollowed } from './account';
@@ -9,7 +9,7 @@ import { LEAGUES, type LeagueSlug, type LeagueSummary, type LiveGame, type Match
 import { kickoffLabel } from './kickoff';
 import { useRefreshNudge } from './nudge';
 import { Fresh, OutlookCell, PointsBack, points, record, weeklyAverage } from './ui';
-import { CupHubPage, CupMatchPage, CupPage, LeagueMatchPage, LeagueStandingsCard, SeasonPage, WeeklyPage, HistoryPage } from './CompetitionPages';
+import { CupMatchPage, CupPage, LeagueMatchPage, LeagueStandingsCard, WeeklyPage, HistoryPage } from './CompetitionPages';
 const ArchivePage = lazy(() => import('./HistoryExplorer').then(module => ({ default: module.ArchivePage })));
 const RecordsPage = lazy(() => import('./HistoryExplorer').then(module => ({ default: module.RecordsPage })));
 const TitlesPage = lazy(() => import('./HistoryExplorer').then(module => ({ default: module.TitlesPage })));
@@ -32,12 +32,20 @@ import { TeamIdentity } from './TeamIdentity';
 import { finalsNote, finishedSeriesGames } from './finalsRematch';
 import { useFinishedSeriesGames } from './useSeriesGames';
 import { pointShare, TeamMatchSheet } from './TeamMatchSheet';
-import { OpponentLabel, PlayerIdentity, PlayerLink, injuryLabel, injuryName } from './PlayerIdentity';
+import { OpponentLabel, PlayerLink, injuryLabel, injuryName } from './PlayerIdentity';
 import { ScoreButton } from './ScoreButton';
-import { DEFAULT_AVAILABLE_SORT, availableRows, comparePlayers, lineupSwaps, nextSort, rosterUpgrades, type LineupSwap, sortAvailable, type AvailableColumn, type ColumnSort, type PlayerSort, type Upgrade } from './freeAgents';
+import { DEFAULT_AVAILABLE_SORT, availableRows, comparePlayers, lineupSwaps, rosterUpgrades, type LineupSwap, sortAvailable, type AvailableColumn, type ColumnSort, type PlayerSort, type Upgrade } from './freeAgents';
 import { byeWeek } from './byeWeeks';
 import { canStillSwing, closestListed, closestOpen, compareByLineup, pointsStillToPlay, slotLabel, slotsLabel } from './lineups';
 import { BackTrail, SiteBack, usePageLabel } from './BackLink';
+import { TabBar, TopBar } from './v2/Shell';
+import { Face } from './v2/Starters';
+import { TodayPage } from './v2/TodayPage';
+import { PlayoffsPage } from './v2/PlayoffsPage';
+import { TablesPage } from './v2/TablesPage';
+import { HistoryHub } from './v2/HistoryHub';
+import { TeamLogo, TeamPage2 } from './v2/TeamPage';
+import { RosterList } from './v2/RosterList';
 
 const leagueMeta = (slug: string) => LEAGUES.find(league => league.slug === slug);
 const teamLink = (slug: string, id: string) => `/league/${slug}/team/${id}`;
@@ -213,36 +221,6 @@ function FollowedMatchdayStrip() {
   return <Link className="matchday-strip" to="/matchday"><span><span className="eyebrow">Your matchday</span><strong className={`${leagueInk(slug)} followed-name`}>{followed.name} {points(mine)}<FollowedNote on /></strong><span className="muted"> · {opponent}{oppId ? ` ${points(theirs)}` : ''}</span></span><ArrowUpRight size={16} aria-hidden="true" /></Link>;
 }
 
-function Overview() {
-  usePageLabel('Home');
-  const summaries = useSummaries();
-  const loaded = Object.values(summaries).map(state => state.data).filter((data): data is LeagueSummary => !!data);
-  const [openKey, setOpenKey] = useState<string | null>(null);
-  const rosters = useRosters(LEAGUES.map(meta => meta.slug));
-  const live = useLive(LEAGUES.map(meta => meta.slug));
-  const players = Object.fromEntries(LEAGUES.map(meta => [meta.slug, rosters[meta.slug]?.data?.players ?? null])) as Partial<Record<LeagueSlug, RosteredPlayer[] | null>>;
-  const games = Object.assign({}, ...LEAGUES.map(meta => live[meta.slug]?.data?.games ?? {})) as Record<string, LiveGame>;
-  const board: SummaryMap = {};
-  for (const meta of LEAGUES) if (summaries[meta.slug].data) board[meta.slug] = summaries[meta.slug].data!;
-  return <><section className="page-intro"><div><p className="eyebrow">SEASON 25 <span>/</span> 2026 <span>/</span> WEEK {loaded[0]?.week ?? '—'}</p><h1>The leagues</h1><p className="intro-copy">Three leagues. One JFFL.</p></div></section>
-    <FollowedMatchdayStrip />
-    <WeekPulse loaded={loaded} />
-    <nav className="overview-links" aria-label="More from JFFL"><Link to="/weekly">Weekly roundup<ArrowUpRight size={14}/></Link><Link to="/history">Trophies & history<ArrowUpRight size={14}/></Link></nav>
-    {loaded.length > 0 && <CupStrip data={board} players={players} games={games} />}
-    <div className="home-leagues">{LEAGUES.map(meta => { const state = summaries[meta.slug]; const roster = rosters[meta.slug]; const teams = state.data ? state.data.teams.slice().sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99)) : []; return <section className={`home-league ${meta.slug}`} key={meta.slug}>{state.data ? <LeagueStandingsCard meta={meta} teams={teams} updated={state.data} error={state.error} /> : <Waiting error={state.error} />}{state.data && <div className="mini-matchups">{state.data.matchups.map(matchup => { const key = `${meta.slug}:${matchup.id}`; const open = openKey === key; return <MatchupCard key={matchup.id} matchup={matchup} data={state.data!} compact board to={`/league/${meta.slug}/match/${matchup.id}`} expanded={open} onToggle={() => setOpenKey(open ? null : key)} lineup={open ? { players: roster?.data?.players ?? null, loading: roster?.loading ?? true, error: roster?.error ?? false } : undefined} />; })}</div>}</section>; })}</div>
-  </>;
-}
-
-function LeaguePage() {
-  const { slug = '' } = useParams();
-  const meta = leagueMeta(slug);
-  usePageLabel(meta?.name ?? null);
-  const summaries = useSummaries();
-  if (!meta) return <NotFound />;
-  const state = summaries[meta.slug];
-  return <><section className="page-intro league-intro"><div className="league-title"><LeagueMark slug={slug} size="large" /><div><p className="eyebrow">JFFL <span>/</span> 2026 SEASON</p><h1>{meta.name}</h1></div></div><a className="button secondary" href={`https://fantasy.espn.com/football/league?leagueId=${meta.espnId}`} target="_blank" rel="noreferrer">View on ESPN<ExternalLink size={14} /></a></section>{state.data ? <div className="league-layout" data-matchups={state.data.matchups.length}><div className="section-heading"><div><h2>Week {state.data.week} scoreboard</h2></div><Fresh data={state.data} error={state.error} /></div>{(() => { const matchups = state.data!.matchups; const card = (matchup: Matchup, className = '') => <MatchupCard key={matchup.id} className={className} matchup={matchup} data={state.data!} to={`/league/${meta.slug}/match/${matchup.id}`} />; const standings = <section className="surface standings-panel"><div className="surface-heading"><h2>Standings</h2><Link to={`/players/${slug}`}>Browse players</Link></div><Standings data={state.data!} /></section>; const scoring = <section className="surface scoring"><div className="surface-heading"><h2>Scoring</h2></div>{state.data!.scoring.length ? <dl>{state.data!.scoring.map((item, index) => <div key={index}><dt>{scoringLabel(item.name)}</dt><dd>{points(item.points)}</dd></div>)}</dl> : <p className="muted">Scoring details are not supplied.</p>}</section>; return matchups.length === 5 ? <><div className="board-main">{card(matchups[0])}{card(matchups[1])}{card(matchups[3], 'slot-3')}{card(matchups[4], 'slot-4')}{standings}</div><div className="board-side">{card(matchups[2], 'slot-2')}{scoring}</div></> : <>{matchups.map(matchup => card(matchup))}{standings}{scoring}</>; })()}</div> : <Waiting error={state.error} />}</>;
-}
-
 const STAT_ORDER = ['Pass attempts', 'Completions', 'Pass yards', 'Pass TD', 'Interceptions', 'Rush attempts', 'Rush yards', 'Rush TD', 'Receptions', 'Rec yards', 'Rec TD', 'Targets', 'Fumbles', 'Fumbles lost', 'Field goals', 'Extra points', 'Defensive TD', 'Defensive INT', 'Fumble recoveries', 'Safeties', 'Sacks', 'Points allowed', 'Yards allowed'];
 
 function statKeys(player: RosteredPlayer) {
@@ -266,116 +244,33 @@ function PlayerTable({ players, slug, teams, showSlot = true, week, scoring }: {
   })}</tbody></table></div>;
 }
 
-function TeamPage() {
-  const followed = useFollowed();
+function RosterPage() {
   const { slug = '', teamId = '' } = useParams();
   const meta = leagueMeta(slug);
   const summaries = useSummaries();
-  const rosters = useRosters(LEAGUES.map(item => item.slug));
-  usePageLabel(meta ? managerFor(meta.slug, teamId)?.manager ?? null : null);
+  const rosters = useRosters(meta ? [meta.slug] : []);
+  const live = useLive(meta ? [meta.slug] : []);
+  usePageLabel(meta ? `${managerFor(meta.slug, teamId)?.manager ?? 'Team'} roster` : null);
   if (!meta) return <NotFound />;
-  const summaryState = summaries[meta.slug];
-  const data = summaryState.data;
+  const data = summaries[meta.slug].data;
   const roster = rosters[meta.slug];
-  if (!data) return <Waiting error={summaryState.error} />;
+  if (!data || !roster?.data) return <Waiting error={summaries[meta.slug].error || !!roster?.error} />;
   const team = data.teams.find(item => item.id === teamId);
   if (!team) return <NotFound />;
-  const profile = managerFor(meta.slug, teamId);
-  const matchup = data.matchups.find(item => item.homeTeamId === teamId || item.awayTeamId === teamId);
-  const board: SummaryMap = {};
-  for (const league of LEAGUES) if (summaries[league.slug].data) board[league.slug] = summaries[league.slug].data!;
-  const played = finishedSeriesGames(board);
-  const cupMatches = currentCupMatchesForTeam(board, meta.slug, teamId);
-  const players = roster?.data?.players.filter(player => player.teamId === teamId) ?? [];
-  const mismatched = roster?.data && roster.data.updatedAt !== data.updatedAt;
-  return <>
-    <section className="page-intro">
-      <div>
-        <p className="eyebrow">{meta.name.toUpperCase()} <span>/</span> TEAM</p>
-        <h1 className="team-page-name"><TeamIdentity className={leagueInk(meta.slug)} team={team} /></h1>
-      </div>
-      <span className="big-rank">#{team.rank ?? '—'}</span>
-    </section>
-    <div className="team-page">
-      <p className="team-fresh"><Fresh data={data} error={summaryState.error || !!roster?.error || !!mismatched} /></p>
-      {profile && <div className="manager-profile">
-        <strong>Manager: <span className={`${leagueInk(meta.slug)} ${isFollowedTeam(followed, meta.slug, teamId) ? 'followed-name' : ''}`}>{profile.manager}<FollowedNote on={isFollowedTeam(followed, meta.slug, teamId)} /></span></strong>
-        <span>{profile.seasons} {profile.seasons === 1 ? 'season' : 'seasons'} · {profile.trophies} historical trophies</span>
-        <Link to={`/matchday/${meta.slug}/${teamId}`}>Matchday<ArrowUpRight size={14}/></Link>
-        <Link to={`/cups/jffl/highlight/${encodeURIComponent(profile.manager)}`}>JFFL Cup · seed {profile.jfflSeed}<ArrowUpRight size={14}/></Link>
-        <Link to={`/cups/${meta.slug}/highlight/${encodeURIComponent(profile.manager)}`}>League Cup · seed {profile.leagueSeed}<ArrowUpRight size={14}/></Link>
-      </div>}
-      <div className="team-metrics">
-        <Metric label="Record" value={record(team)} />
-        <Metric label="Points for" value={points(team.pointsFor)} />
-        <Metric label="Points against" value={points(team.pointsAgainst)} />
-        <Metric label="Per week" value={points(weeklyAverage(team))} />
-      </div>
-      {(matchup || cupMatches.length > 0) && <section className="team-matchup">
-        <div className="section-heading"><h2>Matches</h2></div>
-        <div className="team-match-list">
-          {matchup && (() => {
-            const decided = data.weeklyMatchups?.find(item => item.week === data.week && item.homeTeamId === matchup.homeTeamId && item.awayTeamId === matchup.awayTeamId)?.status === 'final';
-            const chance = decided ? null : projectedWinChance(matchup.homeProjected, matchup.awayProjected);
-            const share = pointShare(matchup.awayScore, matchup.homeScore);
-            const bar = chance ? { left: chance.away, right: chance.home, label: `From ESPN projected totals. Away ${chance.away} percent. Home ${chance.home} percent.` } : share ? { ...share, label: `Away ${share.left} percent of the scored points. Home ${share.right} percent.` } : null;
-            const leagueSide = (teamId: string | null, score: number | null, projected: number | null, opponent: number | null) => {
-              const sideTeam = teamId ? data.teams.find(item => item.id === teamId) : undefined;
-              const manager = sideTeam ? managerFor(meta.slug, sideTeam.id)?.manager ?? sideTeam.name : 'Bye';
-              const result = decided && score != null && opponent != null ? score > opponent ? 'Won' : score < opponent ? 'Lost' : 'Tie' : null;
-              const note = !sideTeam ? '' : !decided && projected != null ? `${record(sideTeam)} · Proj ${points(projected)}` : result ? `${record(sideTeam)} · ${result}` : record(sideTeam);
-              return { key: teamId ?? 'bye', logoUrl: sideTeam?.logoUrl, name: manager, mark: sideTeam?.rank, league: sideTeam ? meta.slug : null, detail: sideTeam?.name ?? 'Bye', score: sideTeam ? points(score) : '—', note };
-            };
-            const awaySide = leagueSide(matchup.awayTeamId, matchup.awayScore, matchup.awayProjected, matchup.homeScore);
-            const homeSide = leagueSide(matchup.homeTeamId, matchup.homeScore, matchup.homeProjected, matchup.awayScore);
-            return <TeamMatchSheet label={`Week ${data.week} · League`} status={decided ? 'Final' : undefined} to={`/league/${meta.slug}/match/${matchup.id}`} bar={bar} history={finalsNote(awaySide.name, homeSide.name, 'latest', played)} sides={[awaySide, homeSide]} />;
-          })()}
-          {cupMatches.map(item => {
-            const status = item.match.status === 'tied' ? 'Old fashioned duel' : item.match.status === 'live' && item.match.replay ? 'Replay week' : { bye: 'Bye', waiting: '', live: '', final: 'Final', unavailable: 'Scores pending' }[item.match.status];
-            const crossLeague = item.cupId === 'jffl';
-            const share = item.match.status === 'bye' ? null : pointShare(item.match.a.total, item.match.b.total);
-            const open = item.match.status === 'live' || item.match.status === 'waiting';
-            const rosterPlayers = Object.fromEntries(LEAGUES.map(league => [league.slug, rosters[league.slug]?.data?.players ?? null])) as Partial<Record<LeagueSlug, RosteredPlayer[] | null>>;
-            const pending = open && [item.match.a.participant, item.match.b.participant].some(participant => participant && !rosters[participant.slug]?.data && !rosters[participant.slug]?.error);
-            const chance = open && !pending ? cupMatchChance(item.match, board, rosterPlayers) : null;
-            const odds = chance && chance !== 'level' ? chance : null;
-            const cupSide = (side: typeof item.match.a) => {
-              const participant = side.participant;
-              const sideTeam = participant ? board[participant.slug]?.teams.find(team => team.id === participant.teamId) : undefined;
-              const leagueName = participant ? leagueMeta(participant.slug)?.name.replace(/ League$/, '') : '';
-              const legs = item.weeks.length > 1 && item.match.status !== 'bye' ? item.weeks.map((week, legIndex) => `W${week} ${points(side.legs[legIndex])}`).join(' · ') : '';
-              return {
-                key: participant?.key ?? side.label,
-                logoUrl: sideTeam?.logoUrl,
-                name: participant?.manager ?? (item.match.status === 'bye' ? 'Bye' : 'TBD'),
-                mark: cupSeed(item.cupId, participant),
-                league: participant?.slug,
-                detail: participant ? `${crossLeague && leagueName ? `${leagueName} · ` : ''}${sideTeam?.name ?? 'Team'}` : side.label || 'TBD',
-                score: item.match.status === 'bye' ? '—' : points(side.total),
-                note: legs,
-                winner: !!participant && participant.key === item.match.winner?.key,
-              };
-            };
-            return <TeamMatchSheet key={`${item.cupId}-${item.match.id}`} label={`${item.cupName} · ${item.roundName}`} status={status || undefined} to={`/cups/${item.cupId}/match/${item.match.id}`} note={odds ? `${odds.left}% – ${odds.right}% chance to advance` : chance === 'level' ? 'Level, with both lineups done' : undefined} history={finalsNote(item.match.a.participant?.manager ?? '', item.match.b.participant?.manager ?? '', 'latest', played)} bar={odds ? { left: odds.left, right: odds.right, label: `${item.match.a.participant?.manager ?? 'Away'} has a ${odds.left} percent chance to advance. ${item.match.b.participant?.manager ?? 'Home'} has a ${odds.right} percent chance to advance.` } : share ? { ...share, label: `${item.match.a.participant?.manager ?? 'Away'} ${share.left} percent of the scored points. ${item.match.b.participant?.manager ?? 'Home'} ${share.right} percent.` } : null} sides={[cupSide(item.match.a), cupSide(item.match.b)]} />;
-          })}
-        </div>
-      </section>}
-      <div className="team-roster">
-        <div className="section-heading"><h2>Roster</h2></div>
-        {roster?.data ? <>
-          {mismatched && <p className="notice">Roster and scoreboard snapshots are catching up. Their update times are shown separately.</p>}
-          {(['starter', 'bench', 'ir'] as const).map(group => {
-            const entries = players.filter(player => player.group === group).sort(compareByLineup);
-            return <section className="surface roster-section" key={group}>
-              <div className="surface-heading"><h3>{group === 'starter' ? 'Starters' : group === 'bench' ? 'Bench' : 'Injured reserve'}</h3></div>
-              {entries.length ? <PlayerTable players={entries} slug={meta.slug} week={data.week} scoring={data.scoring} /> : <p className="empty-inline">No players in this section.</p>}
-            </section>;
-          })}
-        </> : <Waiting error={roster?.error} />}
-        {roster?.data && <UpgradeList upgrades={rosterUpgrades(players, roster.data.freeAgents)} swaps={lineupSwaps(players, Date.now())} slug={meta.slug} ready={Array.isArray(roster.data.freeAgents)} />}
-      </div>
-    </div>
-  </>;
+  const players = roster.data.players.filter(player => player.teamId === teamId);
+  const games = live[meta.slug]?.data?.games ?? {};
+  const starters = players.filter(player => player.group === 'starter');
+  const scored = starters.reduce((sum, player) => sum + (player.weekPoints ?? 0), 0);
+  const projected = starters.reduce((sum, player) => sum + (player.projectedPoints ?? 0), 0);
+  return <div className="v2-page v2-roster-page">
+    <header className="v2-team-head">
+      <TeamLogo team={team} size={48} />
+      <div className="grow"><h1>Roster</h1><span className="v2-muted">{managerFor(meta.slug, teamId)?.manager ?? team.name} · Week {data.week} · {players.length} players</span></div>
+      <div className="v2-roster-total"><strong>{points(Math.round(scored))}</strong><span>{points(Math.round(projected))} projected</span></div>
+    </header>
+    <RosterList players={players} games={games} week={data.week} scoring={data.scoring} />
+    <UpgradeList upgrades={rosterUpgrades(players, roster.data.freeAgents)} swaps={lineupSwaps(players, Date.now())} slug={meta.slug} ready={Array.isArray(roster.data.freeAgents)} />
+  </div>;
 }
 
 function UpgradeList({ upgrades, swaps, slug, ready }: { upgrades: Upgrade[]; swaps: LineupSwap[]; slug: LeagueSlug; ready: boolean }) {
@@ -476,48 +371,48 @@ function PlayerPage() {
     if (!shownName && !settled) return;
     trackPage(pathname, search, shownName ? { title: `Player · ${shownName}` } : undefined);
   }, [shownName, settled, pathname, search]);
-  const availableIn = freeSpots.length > 0 && <section className="surface player-ownership"><div className="surface-heading"><h2>Available in</h2></div><ul className="player-rosters">{freeSpots.map(spot => <li key={spot.slug}><span className={`league-label ${spot.slug}`}>{leagueMeta(spot.slug)?.name}</span><Link className={leagueInk(spot.slug)} to={`/players/${spot.slug}/available`}>{spot.player.status === 'waivers' ? 'On waivers' : 'Free agent'}</Link></li>)}</ul></section>;
-  if (!player && freeAgent) return <>
-    <section className="page-intro">
-      <div>
-        <p className="eyebrow">2026 SEASON <span>/</span> PLAYER</p>
-        <h1 className="player-page-name"><PlayerIdentity player={freeAgent} /></h1>
-        {injuryLabel(freeAgent.injuryStatus) && <p className="injury player-page-injury" title={injuryName(freeAgent.injuryStatus)}>{injuryLabel(freeAgent.injuryStatus)}</p>}
+  const availableIn = freeSpots.length > 0 && <section className="v2-card v2-list" aria-label="Available in"><h2 className="v2-card-title">Available in</h2>{freeSpots.map(spot => <Link key={spot.slug} className="v2-player-spot" to={`/players/${spot.slug}/available`}><span className="v2-player-spot-main"><span className={`v2-kicker league ${spot.slug}`}>{leagueMeta(spot.slug)?.name}</span><strong>{spot.player.status === 'waivers' ? 'On waivers' : 'Free agent'}</strong></span><ChevronRight size={16} aria-hidden="true" /></Link>)}</section>;
+  const hero = (shown: { id: string; name: string; proTeam: string; position: string; injuryStatus?: string | null; eligibleSlots?: string[]; weekPoints?: number | null; projectedPoints?: number | null; seasonPoints?: number | null; averagePoints?: number | null }, extra?: string) => {
+    const injury = injuryLabel(shown.injuryStatus);
+    const team = shown.proTeam && shown.proTeam !== 'None' ? shown.proTeam : null;
+    return <>
+      <header className="v2-player-head">
+        <Face player={shown as RosteredPlayer} />
+        <div className="v2-player-copy">
+          <h1>{shown.name}</h1>
+          <p className="v2-muted">{[shown.position, team, extra].filter(Boolean).join(' · ')}{injury && <span className="st-injury" title={injuryName(shown.injuryStatus)}>{injury}</span>}</p>
+        </div>
+      </header>
+      <div className="v2-card v2-player-stats">
+        <div><span className="v2-kicker">Week</span><strong>{points(shown.weekPoints)}</strong></div>
+        <div><span className="v2-kicker">Projected</span><strong>{points(shown.projectedPoints)}</strong></div>
+        <div><span className="v2-kicker">Season</span><strong>{points(shown.seasonPoints)}</strong></div>
+        <div><span className="v2-kicker">Average</span><strong>{points(shown.averagePoints)}</strong></div>
       </div>
-    </section>
-    <div className="team-metrics">
-      <Metric label="Week pts" value={points(freeAgent.weekPoints)} />
-      <Metric label="Projected" value={points(freeAgent.projectedPoints)} />
-      <Metric label="Season" value={points(freeAgent.seasonPoints)} />
-      <Metric label="Average" value={points(freeAgent.averagePoints)} />
-    </div>
+    </>;
+  };
+  if (!player && freeAgent) return <div className="v2-page v2-player">
+    {hero(freeAgent, freeAgent.percentOwned != null ? `${Math.round(freeAgent.percentOwned)}% owned on ESPN` : undefined)}
     {availableIn}
-    <section className="surface"><div className="surface-heading"><h2>Statistics</h2><span className="muted">Eligible: {slotsLabel(freeAgent.eligibleSlots) || '—'}</span></div><p className="empty-inline">Week-by-week stats are kept for rostered players. This player is not on a JFFL roster{freeSpots.length < LEAGUES.length ? ' in every league' : ''}.</p>{freeAgent.percentOwned != null && <p className="muted">Rostered in {Math.round(freeAgent.percentOwned)}% of ESPN leagues.</p>}</section>
-  </>;
+  </div>;
   if (!player) return loading ? <Waiting /> : <NotFound />;
   const weeks = playerWeeks(player.id, spots, rosters);
   const statNames = [...new Set([...Object.keys(player.seasonStats), ...weeks.flatMap(week => Object.keys(week.stats))])].sort((a, b) => {
     const rank = (name: string) => { const index = STAT_ORDER.indexOf(name); return index === -1 ? STAT_ORDER.length : index; };
     return rank(a) - rank(b) || a.localeCompare(b);
   });
-  return <>
-    <section className="page-intro">
-      <div>
-        <p className="eyebrow">2026 SEASON <span>/</span> PLAYER</p>
-        <h1 className="player-page-name"><PlayerIdentity player={player} /></h1>
-        {injuryLabel(player.injuryStatus) && <p className="injury player-page-injury" title={injuryName(player.injuryStatus)}>{injuryLabel(player.injuryStatus)}</p>}
+  const best = Math.max(1, ...weeks.map(week => week.points ?? 0));
+  return <div className="v2-page v2-player">
+    {hero(player)}
+    <div className="v2-player-grid">
+      <div className="v2-stack">
+        <section className="v2-card v2-list" aria-label="Rostered by"><h2 className="v2-card-title">Rostered by</h2>{spots.map(spot => { const team = summaries[spot.slug].data?.teams.find(item => item.id === spot.player.teamId); const manager = managerFor(spot.slug, spot.player.teamId)?.manager; return <Link key={`${spot.slug}-${spot.player.teamId}`} className="v2-player-spot" to={teamLink(spot.slug, spot.player.teamId)}><span className="v2-player-spot-main"><span className={`v2-kicker league ${spot.slug}`}>{leagueMeta(spot.slug)?.name}</span><strong>{manager ?? team?.name ?? 'Team'}</strong>{manager && team && <small>{team.name}</small>}</span><span className="v2-player-slot">{spot.player.group === 'starter' ? slotLabel(spot.player.slot) : spot.player.group === 'ir' ? 'IR' : 'Bench'}</span></Link>; })}</section>
+        {availableIn}
+        {weeks.length > 0 && <section className="v2-card v2-player-weeks" aria-label="Points by week"><h2 className="v2-card-title">Points by week</h2><div className="v2-player-bars">{weeks.map(week => <div key={week.week} className="v2-player-bar"><span className="v2-player-bar-value">{points(week.points)}</span><span className="v2-player-bar-fill" style={{ height: `${Math.max(2, ((week.points ?? 0) / best) * 100)}%` }} /><span className="v2-player-bar-week">{week.week}</span></div>)}</div></section>}
       </div>
-    </section>
-    <div className="team-metrics">
-      <Metric label="Week pts" value={points(player.weekPoints)} />
-      <Metric label="Projected" value={points(player.projectedPoints)} />
-      <Metric label="Season" value={points(player.seasonPoints)} />
-      <Metric label="Average" value={points(player.averagePoints)} />
+      {(weeks.length > 0 || statNames.length > 0) && <section className="v2-card v2-player-table" aria-label="Statistics"><h2 className="v2-card-title">Statistics</h2><div className="table-scroll" tabIndex={0} role="region" aria-label={`${player.name} statistics by week`}><table><thead><tr><th>Week</th><th>Pts</th>{statNames.map(key => <th key={key}>{key}</th>)}</tr></thead><tbody>{weeks.map(week => <tr key={week.week}><th>{week.week}</th><td className="strong">{points(week.points)}</td>{statNames.map(key => <td key={key}>{points(week.stats[key])}</td>)}</tr>)}<tr className="total"><th>Season</th><td className="strong">{points(player.seasonPoints)}</td>{statNames.map(key => <td key={key}>{points(player.seasonStats[key])}</td>)}</tr></tbody></table></div></section>}
     </div>
-    <section className="surface player-ownership"><div className="surface-heading"><h2>Rostered by</h2></div><ul className="player-rosters">{spots.map(spot => { const team = summaries[spot.slug].data?.teams.find(item => item.id === spot.player.teamId); return <li key={`${spot.slug}-${spot.player.teamId}`}><span className={`league-label ${spot.slug}`}>{leagueMeta(spot.slug)?.name}</span><Link className={leagueInk(spot.slug)} to={teamLink(spot.slug, spot.player.teamId)}>{team ? <TeamIdentity team={team} /> : 'Team'}</Link><span className="slot">{slotLabel(spot.player.slot)}</span></li>; })}</ul></section>
-    {availableIn}
-    <section className="surface"><div className="surface-heading"><h2>Statistics</h2><span className="muted">Eligible: {slotsLabel(player.eligibleSlots) || '—'}</span></div>{weeks.length || statNames.length ? <div className="table-scroll" tabIndex={0} role="region" aria-label={`${player.name} statistics by week`}><table className="player-stat-table"><thead><tr><th>Statistic</th>{weeks.map(week => <th key={week.week}>W{week.week}</th>)}<th>Season</th></tr></thead><tbody><tr><th>Fantasy points</th>{weeks.map(week => <td key={week.week} className="numeric">{points(week.points)}</td>)}<td className="numeric">{points(player.seasonPoints)}</td></tr>{statNames.map(key => <tr key={key}><th>{key}</th>{weeks.map(week => <td key={week.week} className="numeric">{points(week.stats[key])}</td>)}<td className="numeric">{points(player.seasonStats[key])}</td></tr>)}</tbody></table></div> : <p className="empty-inline">Stats are not available yet.</p>}</section>
-  </>;
+  </div>;
 }
 
 function RosterRoute() {
@@ -561,15 +456,10 @@ function PlayersPage() {
     return opponent ? <OpponentLabel team={opponent} /> : null;
   };
   const freeRows = availableRows(selected.map(meta => ({ slug: meta.slug, players: states[meta.slug]?.data?.freeAgents })));
-  const freeMissing = selected.filter(meta => states[meta.slug]?.data && !Array.isArray(states[meta.slug]?.data?.freeAgents));
   const matches = (player: { name: string; position: string }) => (position === 'all' || player.position === position) && player.name.toLowerCase().includes(search.trim().toLowerCase());
   const order = comparePlayers(sort);
   const filtered = grouped.filter(({ player }) => matches(player)).sort((a, b) => order(a.player, b.player));
   const freeFiltered = sortAvailable(freeRows.filter(({ player }) => matches(player)), freeSort);
-  const sortHeader = (column: AvailableColumn, label: string, title?: string) => {
-    const active = freeSort?.column === column ? freeSort.direction : null;
-    return <th aria-sort={active === 'asc' ? 'ascending' : active === 'desc' ? 'descending' : 'none'} title={title}><button type="button" className={`sort-header${active ? ' is-sorted' : ''}`} onClick={() => { setFreeSort(nextSort(freeSort, column)); setPage(0); }}>{label}<span aria-hidden="true">{active === 'asc' ? '▲' : active === 'desc' ? '▼' : '↕'}</span></button></th>;
-  };
   const total = available ? freeFiltered.length : filtered.length;
   const pages = Math.max(1, Math.ceil(total / 30));
   const safePage = Math.min(page, pages - 1);
@@ -577,27 +467,61 @@ function PlayersPage() {
   const freeVisible = freeFiltered.slice(safePage * 30, (safePage + 1) * 30);
   const loading = selected.some(meta => !states[meta.slug] || states[meta.slug]?.loading);
   const positions = [...new Set([...rows.map(({ player }) => player.position), ...freeRows.map(({ player }) => player.position)])].filter(Boolean).sort();
-  const code = (slug: LeagueSlug) => slug === 'premier' ? 'PL' : slug === 'championship' ? 'CL' : 'LO';
-  const empty = available ? (freeRows.length ? null : freeMissing.length ? 'Free agents arrive with the next league update' : 'Free agent data is unavailable') : (rows.length ? null : 'Player data is unavailable');
+  const empty = available ? (freeRows.length ? null : 'Free agents show up after the next league update') : (rows.length ? null : 'Player data is unavailable');
   if (queryLeague) return <Navigate to={leagueMeta(queryLeague) ? `/players/${queryLeague}` : '/players'} replace />;
-  return <><section className="page-intro"><div><p className="eyebrow">2026 SEASON <span>/</span> {available ? 'AVAILABLE PLAYERS' : 'ROSTERED PLAYERS'}</p><h1>Players</h1><p className="intro-copy">{available ? 'Free agents and players on waivers, by league. Fantasy points follow each league’s scoring rules.' : 'Fantasy points follow each league’s scoring rules.'}</p></div></section><section className="surface player-browser">
-    <nav className="players-view" aria-label="Which players"><Link to={base} aria-current={available ? undefined : 'page'}>Rostered</Link><Link to={`${base}/available`} aria-current={available ? 'page' : undefined}>Available</Link></nav>
-    <div className="filters"><label className="search-field"><Search size={18} /><span className="sr-only">Search players</span><input aria-label="Search players" placeholder="Search players" value={search} onChange={event => { setSearch(event.target.value); setPage(0); }} /></label><label><span className="sr-only">League</span><select aria-label="League" value={league} onChange={event => navigate(`${event.target.value === 'all' ? '/players' : `/players/${event.target.value}`}${available ? '/available' : ''}`)}><option value="all">All leagues</option>{LEAGUES.map(meta => <option key={meta.slug} value={meta.slug}>{meta.name}</option>)}</select></label><label><span className="sr-only">Position</span><select aria-label="Position" value={position} onChange={event => { setPosition(event.target.value); setPage(0); }}><option value="all">All positions</option>{positions.map(pos => <option key={pos}>{pos}</option>)}</select></label>{available
-      ? <label className="sort-narrow"><span className="sr-only">Sort</span><select aria-label="Sort" value={freeSort ? `${freeSort.column}:${freeSort.direction}` : ''} onChange={event => { const [column, direction] = event.target.value.split(':'); setFreeSort(column ? { column: column as AvailableColumn, direction: direction as ColumnSort['direction'] } : null); setPage(0); }}><option value="projected:desc">Best projection this week</option><option value="season:desc">Most season points</option><option value="average:desc">Best average</option><option value="week:desc">Most points this week</option><option value="owned:desc">Most owned</option><option value="name:asc">Name</option>{freeSort && !['projected:desc', 'season:desc', 'average:desc', 'week:desc', 'owned:desc', 'name:asc'].includes(`${freeSort.column}:${freeSort.direction}`) && <option value={`${freeSort.column}:${freeSort.direction}`}>Column sort</option>}<option value="">Not sorted</option></select></label>
-      : <label><span className="sr-only">Sort</span><select aria-label="Sort" value={sort} onChange={event => { setSort(event.target.value as PlayerSort); setPage(0); }}><option value="season">Most season points</option><option value="average">Best average</option><option value="projected">Best projection this week</option></select></label>}</div>
-    <div className="player-freshness">{selected.map(meta => <span key={meta.slug}><b>{meta.name}</b>{states[meta.slug]?.data ? <Fresh data={states[meta.slug]!.data!} error={states[meta.slug]?.error} /> : <span className="muted">{states[meta.slug]?.error ? 'Unavailable' : 'Loading…'}</span>}</span>)}</div>
-    {loading && !rows.length ? <Waiting /> : total ? <><div className="table-scroll">{available
-      ? <table className="directory-table"><caption className="sr-only">Players available in JFFL leagues</caption><thead><tr>{sortHeader('name', 'Player')}{sortHeader('status', 'Available in')}{sortHeader('week', 'Week pts')}{sortHeader('projected', 'Proj')}{sortHeader('season', 'Season')}{sortHeader('average', 'Avg')}{sortHeader('owned', 'Owned', 'Share of ESPN leagues that roster this player')}</tr></thead><tbody>{freeVisible.map(({ player, spots }) => <tr key={player.id}><td><Link className="directory-player" to={`/players/${encodeURIComponent(player.id)}`}><PlayerIdentity player={player} injury={player.injuryStatus} detail={facing(player.proTeam) ?? undefined} /></Link></td><td><div className="directory-rosters">{spots.map(spot => <span className="directory-roster" key={spot.slug}>{league === 'all' && <small className={`league-label ${spot.slug}`} title={leagueMeta(spot.slug)?.name}>{code(spot.slug)}</small>}<span className={spot.status === 'waivers' ? 'free-status waivers' : 'free-status'}>{spot.status === 'waivers' ? 'Waivers' : 'Free agent'}</span></span>)}</div></td><td className="numeric emphasis">{points(player.weekPoints)}</td><td className="numeric muted">{points(player.projectedPoints)}</td><td className="numeric">{points(player.seasonPoints)}</td><td className="numeric">{points(player.averagePoints)}</td><td className="numeric muted">{player.percentOwned == null ? '—' : `${Math.round(player.percentOwned)}%`}</td></tr>)}</tbody></table>
-      : <table className="directory-table"><caption className="sr-only">Rostered players across JFFL</caption><thead><tr><th>Player</th><th>Teams</th><th>Week pts</th><th>Proj</th><th>Season</th><th>Avg</th></tr></thead><tbody>{visible.map(({ player, spots }) => <tr key={player.id}><td><Link className="directory-player" to={`/players/${encodeURIComponent(player.id)}`}><PlayerIdentity player={player} injury={player.injuryStatus} detail={(() => { const slot = spots.length === 1 ? slotLabel(spots[0].player.slot) : null; const against = facing(player.proTeam); return slot && against ? <>{slot} <span>·</span> {against}</> : slot ?? against ?? undefined; })()} /></Link></td><td><div className="directory-rosters">{spots.map(spot => { const team = summaries[spot.slug].data?.teams.find(item => item.id === spot.player.teamId); return <span className="directory-roster" key={`${spot.slug}-${spot.player.teamId}`}>{league === 'all' && <small className={`league-label ${spot.slug}`} title={leagueMeta(spot.slug)?.name}>{code(spot.slug)}</small>}<Link className={`directory-team ${leagueInk(spot.slug)}`} to={teamLink(spot.slug, spot.player.teamId)}>{team ? <TeamIdentity team={team} /> : 'Team'}</Link></span>; })}</div></td><td className="numeric emphasis">{points(player.weekPoints)}</td><td className="numeric muted">{points(player.projectedPoints)}</td><td className="numeric">{points(player.seasonPoints)}</td><td className="numeric">{points(player.averagePoints)}</td></tr>)}</tbody></table>}</div><div className="pagination"><span>{safePage * 30 + 1}–{Math.min((safePage + 1) * 30, total)} of {total}</span><div><button disabled={safePage === 0} onClick={() => setPage(safePage - 1)} aria-label="Previous page"><ChevronLeft size={17} /></button><span>Page {safePage + 1} of {pages}</span><button disabled={safePage + 1 >= pages} onClick={() => setPage(safePage + 1)} aria-label="Next page"><ChevronRight size={17} /></button></div></div></> : <div className="waiting"><Search size={24} /><strong>{empty ?? 'No players match your filters'}</strong><span>{empty ? 'The next scheduled update will try again.' : 'Try a different name or position.'}</span></div>}
-    {available && freeMissing.length > 0 && freeRows.length > 0 && <p className="source-note">{freeMissing.map(meta => meta.name).join(', ')}: free agents arrive with the next league update.</p>}
-  </section></>;
+  const leagueName2 = (slug: LeagueSlug) => slug === 'premier' ? 'Premier' : slug === 'championship' ? 'Champ.' : 'League One';
+  const row = (player: { id: string; name: string; proTeam: string; position: string; injuryStatus?: string | null; weekPoints?: number | null; projectedPoints?: number | null; seasonPoints?: number | null }, where: ReactNode, meta?: ReactNode) => {
+    const injury = injuryLabel(player.injuryStatus);
+    const against = facing(player.proTeam);
+    return <div key={player.id} className="ro-row v2-pl-row">
+      <span className="ro-player">
+        <Face player={player as RosteredPlayer} />
+        <span className="ro-copy">
+          <Link className="ro-name" to={`/players/${encodeURIComponent(player.id)}`} title={player.name}>{player.name}{injury && <span className="st-injury" title={injuryName(player.injuryStatus)}>{injury}</span>}</Link>
+          <span className="ro-meta">{player.position}{against ? <> · {against}</> : null}{meta ? <> · {meta}</> : null}</span>
+          <span className="v2-pl-where">{where}</span>
+        </span>
+      </span>
+      <span className="ro-num strong">{points(player.weekPoints)}</span>
+      <span className="ro-num">{player.projectedPoints == null ? '–' : points(Math.round(player.projectedPoints * 10) / 10)}</span>
+      <span className="ro-num">{points(player.seasonPoints)}</span>
+    </div>;
+  };
+  return <div className="v2-page v2-players">
+    <div className="v2-title"><h1>Players</h1>{currentWeek != null && <span className="v2-muted">Week {currentWeek}</span>}</div>
+    <nav className="v2-segmented" aria-label="Which players"><Link to={base} aria-current={available ? undefined : 'page'} replace>Rostered</Link><Link to={`${base}/available`} aria-current={available ? 'page' : undefined} replace>Available</Link></nav>
+    <div className="v2-pl-filters">
+      <label className="v2-pl-search"><Search size={17} aria-hidden="true" /><span className="sr-only">Search players</span><input aria-label="Search players" placeholder="Search players" value={search} onChange={event => { setSearch(event.target.value); setPage(0); }} /></label>
+      <select aria-label="League" value={league} onChange={event => navigate(`${event.target.value === 'all' ? '/players' : `/players/${event.target.value}`}${available ? '/available' : ''}`, { replace: true })}><option value="all">All leagues</option>{LEAGUES.map(meta => <option key={meta.slug} value={meta.slug}>{meta.name}</option>)}</select>
+      <select aria-label="Position" value={position} onChange={event => { setPosition(event.target.value); setPage(0); }}><option value="all">All positions</option>{positions.map(pos => <option key={pos}>{pos}</option>)}</select>
+      {available
+        ? <select aria-label="Sort" value={freeSort ? `${freeSort.column}:${freeSort.direction}` : ''} onChange={event => { const [column, direction] = event.target.value.split(':'); setFreeSort(column ? { column: column as AvailableColumn, direction: direction as ColumnSort['direction'] } : null); setPage(0); }}><option value="projected:desc">Projection</option><option value="season:desc">Season pts</option><option value="average:desc">Average</option><option value="week:desc">This week</option><option value="owned:desc">Most owned</option><option value="name:asc">Name</option></select>
+        : <select aria-label="Sort" value={sort} onChange={event => { setSort(event.target.value as PlayerSort); setPage(0); }}><option value="season">Season pts</option><option value="average">Average</option><option value="projected">Projection</option></select>}
+    </div>
+    {loading && !rows.length ? <Waiting /> : total ? <>
+      <section className="v2-card v2-roster v2-pl-list" aria-label={available ? 'Available players' : 'Rostered players'}>
+        <div className="ro-row ro-head"><span className="ro-title">{total} {total === 1 ? 'player' : 'players'}</span><span>Wk</span><span>Proj</span><span>Season</span></div>
+        {available
+          ? freeVisible.map(({ player, spots }) => row(player, spots.map(spot => <span key={spot.slug} className="v2-pl-spot"><b className={`v2-league-name ${spot.slug}`}>{leagueName2(spot.slug)}</b> {spot.status === 'waivers' ? 'Waivers' : 'Free agent'}</span>), player.percentOwned == null ? null : `${Math.round(player.percentOwned)}% owned`))
+          : visible.map(({ player, spots }) => row(player, spots.map(spot => { const team = summaries[spot.slug].data?.teams.find(item => item.id === spot.player.teamId); const manager = managerFor(spot.slug, spot.player.teamId)?.manager ?? team?.name ?? 'Team'; return <Link key={`${spot.slug}-${spot.player.teamId}`} className="v2-pl-spot" to={teamLink(spot.slug, spot.player.teamId)}><b className={`v2-league-name ${spot.slug}`}>{leagueName2(spot.slug)}</b> {manager}</Link>; })))}
+      </section>
+      {pages > 1 && <div className="v2-pl-pages"><button type="button" disabled={safePage === 0} onClick={() => setPage(safePage - 1)} aria-label="Previous page"><ChevronLeft size={18} /></button><span>Page {safePage + 1} of {pages}</span><button type="button" disabled={safePage + 1 >= pages} onClick={() => setPage(safePage + 1)} aria-label="Next page"><ChevronRight size={18} /></button></div>}
+    </> : <p className="v2-empty">{empty ?? 'No players match your filters'}</p>}
+  </div>;
 }
 
-function NotFound() { return <div className="waiting"><Shield size={30} /><h1>Page not found</h1><Link className="button" to="/">Back to the leagues</Link></div>; }
+function NotFound() { return <div className="v2-page"><div className="v2-title"><h1>Page not found</h1></div><Link className="v2-pill-button" to="/" style={{ alignSelf: 'flex-start' }}>Go to Today</Link></div>; }
 
 function RedirectPath({ to }: { to: string }) {
   const { search, hash } = useLocation();
   return <Navigate to={`${to}${search}${hash}`} replace />;
+}
+
+function RedirectParams({ to }: { to: string }) {
+  const params = useParams();
+  const { search, hash } = useLocation();
+  const path = to.replace(/:(\w+)/g, (_, key: string) => encodeURIComponent(params[key] ?? ''));
+  return <Navigate to={`${path}${search}${hash}`} replace />;
 }
 
 function RedirectArchive() {
@@ -629,23 +553,15 @@ export default function App() {
   }, [location.pathname, location.search]);
   return <>
     <a className="skip-link" href="#main">Skip to content</a>
-    <header className="site-header"><div className="header-inner">
-      <Link to="/" className="brand" aria-label="JFFL home">JFFL</Link>
-      <nav aria-label="Main navigation"><NavLink to="/" end>Leagues</NavLink><NavLink to="/matchday">Matchday</NavLink><NavLink to="/summary" className={location.pathname === '/weekly' || location.pathname.startsWith('/weekly/') || location.pathname === '/history' || location.pathname.startsWith('/history/cup') || /^\/history\/(premier|championship|league-one)(\/|$)/.test(location.pathname) ? 'active' : undefined}>Standings</NavLink><NavLink to="/cups">Cups</NavLink><NavLink to="/players">Players</NavLink><NavLink to="/archive">Archive</NavLink></nav>
-      <div className="header-tools">
-        <AccountButton />
-        <button className="theme-toggle" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} aria-pressed={dark} title={dark ? 'Light mode' : 'Dark mode'} onClick={() => setDark(value => !value)}>{dark ? <Sun size={19}/> : <Moon size={19}/>}</button>
-        <span className="header-season">2026 <span>SEASON</span></span>
-      </div>
-    </div></header>
-    <nav className="league-strip" aria-label="Leagues"><div>{LEAGUES.map(meta => <NavLink key={meta.slug} to={`/league/${meta.slug}`}>{meta.name}</NavLink>)}</div></nav>
+    <TopBar dark={dark} onTheme={() => setDark(value => !value)} />
     <BackTrail />
     <main id="main" tabIndex={-1}>
       {localPreview && <p className="notice preview-notice">Local preview · real ESPN snapshot.</p>}
       <SiteBack />
       <FollowPrompt />
-      <Suspense fallback={<div className="waiting" role="status">Loading archive…</div>}><Routes><Route path="/" element={<Overview/>}/><Route path="/league/:slug" element={<LeaguePage/>}/><Route path="/matchday/:slug/:teamId" element={<MatchdayPage/>}/><Route path="/matchday" element={<MatchdayPage/>}/><Route path="/league/:slug/match/:matchId" element={<LeagueMatchPage/>}/><Route path="/league/:slug/team/:teamId" element={<TeamPage/>}/><Route path="/players/available" element={<PlayersPage/>}/><Route path="/players/:playerId/available" element={<PlayersPage/>}/><Route path="/players/:playerId" element={<RosterRoute/>}/><Route path="/players" element={<PlayersPage/>}/><Route path="/summary/:league" element={<SeasonPage/>}/><Route path="/summary" element={<SeasonPage/>}/><Route path="/weekly/:week" element={<WeeklyPage/>}/><Route path="/weekly" element={<WeeklyPage/>}/><Route path="/history/cup/:league" element={<HistoryPage/>}/><Route path="/history/cup" element={<HistoryPage/>}/><Route path="/history/:league" element={<HistoryPage/>}/><Route path="/history" element={<HistoryPage/>}/><Route path="/archive" element={<ArchivePage/>}/><Route path="/archive/ask" element={<AskPage/>}/><Route path="/archive/ask/t/:threadId" element={<AskPage/>}/><Route path="/archive/ask/s/:shareId" element={<AskSavedSharePage/>}/><Route path="/archive/ask/share" element={<AskSharePage/>}/><Route path="/archive/records/:book" element={<RecordsPage/>}/><Route path="/archive/records" element={<RecordsPage/>}/><Route path="/archive/titles" element={<TitlesPage/>}/><Route path="/archive/rivals/:left/:right" element={<RivalsPage/>}/><Route path="/archive/rivals" element={<RivalsPage/>}/><Route path="/archive/managers/:name" element={<ManagerArchivePage/>}/><Route path="/archive/managers" element={<ManagersPage/>}/><Route path="/archive/draft" element={<DraftPage/>}/><Route path="/archive/weeks/:week" element={<WeekHistoryPage/>}/><Route path="/archive/weeks" element={<WeekHistoryPage/>}/><Route path="/history/ask/share" element={<RedirectPath to="/archive/ask/share"/>}/><Route path="/history/ask" element={<RedirectPath to="/archive/ask"/>}/><Route path="/history/archive/*" element={<RedirectArchive/>}/><Route path="/history/archive" element={<RedirectPath to="/archive"/>}/><Route path="/cups" element={<CupHubPage/>}/><Route path="/cups/:cupId/match/:matchId" element={<CupMatchPage/>}/><Route path="/cups/:cupId/round/:round/highlight/:manager" element={<CupPage/>}/><Route path="/cups/:cupId/round/:round" element={<CupPage/>}/><Route path="/cups/:cupId/highlight/:manager" element={<CupPage/>}/><Route path="/cups/:cupId" element={<CupPage/>}/><Route path="*" element={<NotFound/>}/></Routes></Suspense>
+      <Suspense fallback={<div className="waiting" role="status">Loading archive…</div>}><Routes><Route path="/" element={<TodayPage/>}/><Route path="/leagues" element={<RedirectPath to="/tables"/>}/><Route path="/tables" element={<TablesPage/>}/><Route path="/tables/:view" element={<TablesPage/>}/><Route path="/playoffs" element={<PlayoffsPage/>}/><Route path="/playoffs/:league" element={<PlayoffsPage/>}/><Route path="/league/:slug" element={<RedirectParams to="/tables/:slug"/>}/><Route path="/matchday/:slug/:teamId" element={<MatchdayPage/>}/><Route path="/matchday" element={<MatchdayPage/>}/><Route path="/league/:slug/match/:matchId" element={<LeagueMatchPage/>}/><Route path="/league/:slug/team/:teamId" element={<TeamPage2/>}/><Route path="/league/:slug/team/:teamId/roster" element={<RosterPage/>}/><Route path="/league/:slug/team/:teamId/classic" element={<RedirectParams to="/league/:slug/team/:teamId"/>}/><Route path="/players/available" element={<PlayersPage/>}/><Route path="/players/:playerId/available" element={<PlayersPage/>}/><Route path="/players/:playerId" element={<RosterRoute/>}/><Route path="/players" element={<PlayersPage/>}/><Route path="/summary/:league" element={<RedirectParams to="/tables/:league"/>}/><Route path="/summary" element={<RedirectPath to="/tables"/>}/><Route path="/weekly/:week" element={<WeeklyPage/>}/><Route path="/weekly" element={<WeeklyPage/>}/><Route path="/history/cup/:league" element={<HistoryPage/>}/><Route path="/history/cup" element={<HistoryPage/>}/><Route path="/history/:league" element={<HistoryPage/>}/><Route path="/history" element={<HistoryPage/>}/><Route path="/archive" element={<HistoryHub/>}/><Route path="/archive/overview" element={<ArchivePage/>}/><Route path="/archive/ask" element={<AskPage/>}/><Route path="/archive/ask/t/:threadId" element={<AskPage/>}/><Route path="/archive/ask/s/:shareId" element={<AskSavedSharePage/>}/><Route path="/archive/ask/share" element={<AskSharePage/>}/><Route path="/archive/records/:book" element={<RecordsPage/>}/><Route path="/archive/records" element={<RecordsPage/>}/><Route path="/archive/titles" element={<TitlesPage/>}/><Route path="/archive/rivals/:left/:right" element={<RivalsPage/>}/><Route path="/archive/rivals" element={<RivalsPage/>}/><Route path="/archive/managers/:name" element={<ManagerArchivePage/>}/><Route path="/archive/managers" element={<ManagersPage/>}/><Route path="/archive/draft" element={<DraftPage/>}/><Route path="/archive/weeks/:week" element={<WeekHistoryPage/>}/><Route path="/archive/weeks" element={<WeekHistoryPage/>}/><Route path="/history/ask/share" element={<RedirectPath to="/archive/ask/share"/>}/><Route path="/history/ask" element={<RedirectPath to="/archive/ask"/>}/><Route path="/history/archive/*" element={<RedirectArchive/>}/><Route path="/history/archive" element={<RedirectPath to="/archive"/>}/><Route path="/cups" element={<CupPage/>}/><Route path="/cups/:cupId/match/:matchId" element={<CupMatchPage/>}/><Route path="/cups/:cupId/round/:round/highlight/:manager" element={<CupPage/>}/><Route path="/cups/:cupId/round/:round" element={<CupPage/>}/><Route path="/cups/:cupId/highlight/:manager" element={<CupPage/>}/><Route path="/cups/:cupId" element={<CupPage/>}/><Route path="*" element={<NotFound/>}/></Routes></Suspense>
     </main>
-    <footer className="site-footer"><Link className="footer-brand" to="/">JFFL</Link><span>2026 season · ESPN scores</span><span>About every 30 seconds during games while this tab is open · slower when the slate is quiet</span></footer>
+    <footer className="site-footer v2-footer"><span>2026 season · ESPN scores</span><span>About every 30 seconds during games while this tab is open</span></footer>
+    <TabBar />
   </>;
 }
