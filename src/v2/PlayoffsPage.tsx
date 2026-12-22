@@ -62,7 +62,7 @@ export function PlayoffsPage() {
   return <div className="v2-page v2-playoffs">
     <div className="v2-title"><h1>Playoffs</h1></div>
     <nav className="v2-segmented" aria-label="League">{LEAGUES.map(item => <Link key={item.slug} to={`/playoffs/${item.slug}`} replace aria-current={item.slug === slug ? 'page' : undefined}>{item.slug === 'championship' ? 'Champ.' : item.name.replace(' League', '')}</Link>)}</nav>
-    {!data ? <p className="v2-empty">{state.error ? 'League data is temporarily unavailable.' : 'Loading…'}</p> : playoffBracket(data).map(round => {
+    {!data ? <p className="v2-empty">{state.error ? 'League data is temporarily unavailable.' : 'Loading…'}</p> : [...playoffBracket(data)].reverse().map(round => {
       const live = round.games.some(game => game.status === 'live');
       const champion = round.name === 'Superbowl' ? round.games[0].winner : null;
       return <section key={round.name} className="v2-stack tight" aria-label={round.name}>
