@@ -655,10 +655,15 @@ a.v2-pill-button:hover { text-decoration: none; }
 .v2-po-game { display: flex; flex-direction: column; padding: 2px 16px; color: var(--text); position: relative; }
 a.v2-po-game:hover { text-decoration: none; border-color: var(--muted); }
 .v2-po-game.maybe { border: 1px dashed var(--line); border-radius: var(--radius); background: none; }
-.v2-po-row { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.v2-po-row { display: flex; align-items: center; gap: 10px; min-height: 56px; }
 .v2-po-row + .v2-po-row { border-top: 1px solid var(--line); }
 .v2-po-row .seed { width: 16px; font-size: 12px; color: var(--muted); text-align: right; }
-.v2-po-row .who { flex: 1; min-width: 0; font-size: 15px; color: var(--muted); }
+.v2-po-row .who { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; color: var(--muted); }
+.v2-po-row .who:not(.maybe) { display: flex; flex-direction: column; }
+.v2-po-row .who .v2-team-club { font-weight: 400; }
+.v2-po-row .who .mine { align-self: flex-start; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.v2-po-logos { flex: none; display: flex; }
+.v2-po-logos .v2-logo + .v2-logo { margin-left: -8px; box-shadow: 0 0 0 2px var(--canvas); }
 .v2-po-row .who.maybe { color: var(--text); font-weight: 600; }
 .v2-po-row .who.maybe .or { color: var(--muted); font-weight: 400; }
 .v2-po-row .pts { font-family: 'Barlow Condensed', Impact, sans-serif; font-size: 24px; font-weight: 700; color: var(--muted); }
@@ -856,3 +861,5 @@ a.v2-po-game:hover { text-decoration: none; border-color: var(--muted); }
 .v2-po-chance.ahead { color: var(--text); }
 .v2-player-stats .v2-kicker { white-space: nowrap; font-size: 11px; letter-spacing: .03em; }
 @media (max-width: 380px) { .v2-player-stats > div { padding: 10px 8px; } .v2-player-stats .v2-kicker { font-size: 10px; } }
+.v2-po-row .pts { min-width: 34px; text-align: right; }
+.v2-po-row .who:not(.maybe) .mine { text-underline-offset: 2px; }

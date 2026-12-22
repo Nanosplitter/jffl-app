@@ -4,28 +4,41 @@ import { useLive, useRosters, useSummaries } from '../data';
 import { liveMatchChance, toOddsStarter } from '../liveOdds';
 import { projectedWinChance } from '../projections';
 import { usePageLabel } from '../BackLink';
-import { LEAGUES, type LeagueSlug, type LeagueSummary, type LiveGame, type RosteredPlayer } from '../types';
+import { LEAGUES, type LeagueSlug, type LeagueSummary, type LiveGame, type RosteredPlayer, type Team } from '../types';
+import { useFollowed } from '../account';
+import { isFollowedTeam } from '../follow';
 import { points } from '../ui';
 import { REGULAR_SEASON_WEEKS } from './tableBands';
 import { playoffBracket, playoffNext, type PlayoffGame, type PlayoffSeed } from './playoffs';
+import { TeamLogo } from './TeamPage';
 
-function SeedRow({ seeds, score, won, lost, chance }: { seeds: PlayoffSeed[]; score: number | null; won: boolean; lost: boolean; chance?: number | null }) {
+function SeedRow({ slug, teams, seeds, score, won, lost, chance }: { slug: LeagueSlug; teams: Team[]; seeds: PlayoffSeed[]; score: number | null; won: boolean; lost: boolean; chance?: number | null }) {
+  const followed = useFollowed();
+  const teamOf = (seed: PlayoffSeed) => teams.find(team => team.id === seed.teamId);
+  const logo = (seed: PlayoffSeed, size: number) => <TeamLogo key={seed.teamId} team={teamOf(seed) ?? { name: seed.manager, logoUrl: null }} size={size} />;
+  const name = (seed: PlayoffSeed) => <span className={isFollowedTeam(followed, slug, seed.teamId) ? 'mine' : undefined}>{seed.manager}</span>;
+  if (seeds.length !== 1) return <div className="v2-po-row">
+    <span className="v2-po-logos">{seeds.map(seed => logo(seed, 26))}</span>
+    <span className="who maybe">{seeds.map((seed, index) => <span key={seed.teamId}>{index > 0 && <span className="or"> or </span>}{name(seed)}</span>)}</span>
+    <span className="v2-po-seeds">{seeds.map(seed => seed.seed).join(' v ')}</span>
+  </div>;
+  const club = teamOf(seeds[0])?.name;
   return <div className={`v2-po-row${won ? ' won' : ''}${lost ? ' lost' : ''}`}>
-    {seeds.length === 1
-      ? <><span className="seed">{seeds[0].seed}</span><span className="who">{seeds[0].manager}</span></>
-      : <span className="who maybe">{seeds.map((seed, index) => <span key={seed.teamId}>{index > 0 && <span className="or"> or </span>}{seed.manager}</span>)}</span>}
+    <span className="seed">{seeds[0].seed}</span>
+    {logo(seeds[0], 34)}
+    <span className="who">{name(seeds[0])}{club && <span className="v2-team-club">{club}</span>}</span>
     {chance != null && <span className={`v2-po-chance${chance >= 50 ? ' ahead' : ''}`}>{chance}%</span>}
-    {seeds.length === 1 ? <span className="pts">{points(score)}</span> : <span className="v2-po-seeds">{seeds.map(seed => seed.seed).join(' v ')}</span>}
+    <span className="pts">{points(score)}</span>
   </div>;
 }
 
-function GameCard({ slug, game, week, roster, games }: { slug: LeagueSlug; game: PlayoffGame; week: number; roster: RosteredPlayer[] | null; games: Record<string, LiveGame> | null }) {
+function GameCard({ slug, teams, game, week, roster, games }: { slug: LeagueSlug; teams: Team[]; game: PlayoffGame; week: number; roster: RosteredPlayer[] | null; games: Record<string, LiveGame> | null }) {
   const settled = game.a.length === 1 && game.b.length === 1;
   const leading = game.aScore != null && game.bScore != null && game.aScore !== game.bScore ? (game.aScore > game.bScore ? 'a' : 'b') : null;
   const chance = settled ? gameChance(game, week, roster, games) : null;
   const body = <>
-    <SeedRow seeds={game.a} score={game.aScore} won={leading === 'a'} lost={leading === 'b'} chance={chance?.left} />
-    <SeedRow seeds={game.b} score={game.bScore} won={leading === 'b'} lost={leading === 'a'} chance={chance?.right} />
+    <SeedRow slug={slug} teams={teams} seeds={game.a} score={game.aScore} won={leading === 'a'} lost={leading === 'b'} chance={chance?.left} />
+    <SeedRow slug={slug} teams={teams} seeds={game.b} score={game.bScore} won={leading === 'b'} lost={leading === 'a'} chance={chance?.right} />
   </>;
   if (!settled) return <div className="v2-po-game maybe">{body}</div>;
   return game.matchId
@@ -65,13 +78,14 @@ export function PlayoffsPage() {
     {!data ? <p className="v2-empty">{state.error ? 'League data is temporarily unavailable.' : 'Loading…'}</p> : [...playoffBracket(data)].reverse().map(round => {
       const live = round.games.some(game => game.status === 'live');
       const champion = round.name === 'Superbowl' ? round.games[0].winner : null;
+      const championTeam = champion ? data.teams.find(team => team.id === champion.teamId) : null;
       return <section key={round.name} className="v2-stack tight" aria-label={round.name}>
         <header className="v2-po-head"><h2 className="v2-h2">{round.name}</h2>{live ? <span className="v2-live"><span aria-hidden="true" />Live</span> : <span className="v2-muted">Week {round.week}</span>}</header>
         {champion
-          ? <Link className="v2-card v2-champion" to={`/league/${slug}/team/${champion.teamId}`}><Trophy size={24} aria-hidden="true" /><div className="grow"><span className="v2-kicker">{meta.name} champion</span><strong>{champion.manager}</strong></div></Link>
+          ? <Link className="v2-card v2-champion" to={`/league/${slug}/team/${champion.teamId}`}><TeamLogo team={championTeam ?? { name: champion.manager, logoUrl: null }} size={44} /><div className="grow"><span className="v2-kicker"><Trophy size={14} aria-hidden="true" />{meta.name} champion</span><strong>{champion.manager}</strong>{championTeam && <span className="v2-muted">{championTeam.name}</span>}</div></Link>
           : round.name === 'Superbowl' && round.games[0].a.length + round.games[0].b.length > 2
             ? <div className="v2-po-game maybe v2-po-trophy"><Trophy size={20} aria-hidden="true" /><span>{meta.name} champion decided week {round.week}</span></div>
-            : round.games.map((game, index) => <GameCard key={index} slug={slug} game={game} week={round.week} roster={roster} games={liveGames} />)}
+            : round.games.map((game, index) => <GameCard key={index} slug={slug} teams={data.teams} game={game} week={round.week} roster={roster} games={liveGames} />)}
       </section>;
     })}
   </div>;
