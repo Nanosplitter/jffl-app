@@ -1,6 +1,7 @@
 import { buildCup, matchupProjection, provisionalZone, type CupId, type SummaryMap } from '../competitions.ts';
 import { lineupWouldWin, rosterForWeek, rosterPosition } from '../lineups.ts';
 import { injuryName } from '../injury.ts';
+import { playoffBracket, playoffRoundName, playoffsSet } from '../v2/playoffs.ts';
 import { projectedWinChance } from '../projections.ts';
 import { managerFor, type ManagerReference } from '../reference.ts';
 import { LEAGUES, type LeagueRosterSnapshot, type LeagueSlug, type LeagueSummary, type RosteredPlayer } from '../types.ts';
@@ -252,11 +253,18 @@ function playerWeeks(slug: LeagueSlug, summary: LeagueSummary, roster: LeagueRos
 
 function leagueSchedule(slug: LeagueSlug, summary: LeagueSummary): ScheduleRow[] {
   const rows: ScheduleRow[] = [];
+  const bracket = playoffsSet(summary) ? playoffBracket(summary) : null;
+  const roundOf = (matchup: NonNullable<LeagueSummary['weeklyMatchups']>[number]) => {
+    if (matchup.week <= REGULAR_WEEKS) return 'Regular season';
+    if (!bracket) return 'Playoffs';
+    const name = playoffRoundName(summary, matchup, bracket);
+    return name === null ? 'Consolation' : name === 'Superbowl' ? name : `Superbowl ${name}`;
+  };
   for (const matchup of summary.weeklyMatchups ?? []) {
     const status: ScheduleRow['status'] = matchup.status === 'final' ? 'final' : matchup.status === 'live' || matchup.week === summary.week ? 'live' : matchup.week < summary.week ? 'final' : 'scheduled';
     const home = managerName(slug, matchup.homeTeamId, summary);
     const away = managerName(slug, matchup.awayTeamId, summary);
-    const round = matchup.week > REGULAR_WEEKS ? 'Playoffs' : 'Regular season';
+    const round = roundOf(matchup);
     const chance = status === 'final' ? null : projectedWinChance(matchup.homeProjected, matchup.awayProjected);
     const base = { week: matchup.week, lastWeek: matchup.week, league: LEAGUE_OF[slug], type: 'Season' as const, round, status };
     if (home) rows.push({ ...base, team: home, opponent: away ?? 'Bye', score: matchup.homeScore, opponentScore: matchup.awayScore, projected: matchup.homeProjected, opponentProjected: matchup.awayProjected, winChance: chance?.home ?? null });

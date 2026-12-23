@@ -3,6 +3,7 @@ import type { LeagueSummary } from '../types.ts';
 import { REGULAR_SEASON_WEEKS, tableRank } from './tableBands.ts';
 
 type Status = 'live' | 'final' | 'pending';
+type WeeklyMatchup = NonNullable<LeagueSummary['weeklyMatchups']>[number];
 export interface PlayoffSeed { seed: number; teamId: string; manager: string }
 export interface PlayoffGame { a: PlayoffSeed[]; b: PlayoffSeed[]; aScore: number | null; bScore: number | null; aProjected: number | null; bProjected: number | null; status: Status | null; winner: PlayoffSeed | null; matchId: string | null }
 export interface PlayoffRound { name: string; week: number; games: PlayoffGame[] }
@@ -39,6 +40,17 @@ export function playoffBracket(data: LeagueSummary): PlayoffRound[] {
   const semis = [play(week + 1, side(quarters[0]), side(quarters[1])), play(week + 1, side(quarters[2]), side(quarters[3]))];
   const final = [play(week + 2, side(semis[0]), side(semis[1]))];
   return [quarters, semis, final].map((round, index) => ({ name: ROUND_NAMES[index], week: week + index, games: round }));
+}
+
+/** Seeds are fixed once every regular-season week is final. Before that the bracket is only a projection. */
+export const playoffsSet = (data: LeagueSummary) => (data.completedWeeks ?? 0) >= REGULAR_SEASON_WEEKS;
+
+/** The bracket round a league game belongs to. Null for a consolation game, whose teams are out of the Superbowl. */
+export function playoffRoundName(data: LeagueSummary, matchup: Pick<WeeklyMatchup, 'week' | 'homeTeamId' | 'awayTeamId'>, bracket = playoffBracket(data)): string | null {
+  const round = bracket.find(item => item.week === matchup.week);
+  const on = (side: PlayoffSeed[], id: string | null) => side.some(seed => seed.teamId === id);
+  const found = round?.games.some(({ a, b }) => (on(a, matchup.homeTeamId) && on(b, matchup.awayTeamId)) || (on(b, matchup.homeTeamId) && on(a, matchup.awayTeamId)));
+  return found ? round!.name : null;
 }
 
 /** The round being played now (or next), and who the team could meet after it. */

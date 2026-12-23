@@ -2,6 +2,8 @@ import { buildCup, matchupProjection, type Cup, type CupId, type CupMatch, type 
 import { finalsNote, finishedSeriesGames } from '../finalsRematch.ts';
 import { MANAGERS, managerFor, type ManagerReference } from '../reference.ts';
 import { LEAGUES, type LeagueSlug, type LeagueSummary, type Matchup } from '../types.ts';
+import { playoffRoundName, playoffsSet } from '../v2/playoffs.ts';
+import { REGULAR_SEASON_WEEKS } from '../v2/tableBands.ts';
 
 export const CARD_KINDS = ['matchup', 'cup_match', 'team', 'standings'] as const;
 export type CardKind = (typeof CARD_KINDS)[number];
@@ -146,10 +148,11 @@ export function describeCard(summaries: SummaryMap, spec: CardSpec): CardText | 
     };
     const state = view.status === 'final' ? 'final' : view.status === 'live' ? 'in progress' : 'not started';
     const projected = projectionFact(matchup.awayProjected, matchup.homeProjected);
+    const bracketRound = playoffsSet(summary) && spec.week > REGULAR_SEASON_WEEKS ? ` ${playoffRoundName(summary, { ...matchup, week: spec.week }) ?? 'Consolation'}` : '';
     const finals = finalsNote(away, home, 'latest', finishedSeriesGames(summaries))?.text;
     return {
       title: `${away} vs ${home}, week ${spec.week}`,
-      facts: `${leagueName(spec.league)} week ${spec.week}: ${place(matchup.awayTeamId, away)} ${score(matchup.awayScore)}, ${place(matchup.homeTeamId, home)} ${score(matchup.homeScore)} (${state}${projected})${finals ? ` ${finals}` : ''}`,
+      facts: `${leagueName(spec.league)} week ${spec.week}${bracketRound}: ${place(matchup.awayTeamId, away)} ${score(matchup.awayScore)}, ${place(matchup.homeTeamId, home)} ${score(matchup.homeScore)} (${state}${projected})${finals ? ` ${finals}` : ''}`,
       url: view.url,
     };
   }

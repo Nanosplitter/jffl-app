@@ -148,6 +148,8 @@ How it works:
   plus a 2026-only `player_weeks` table (`query_players`: starters, bench, and points by week).
   The `schedule` tool lists each manager's league games for every scheduled week, including
   future ones, and their cup ties (opponents can be "Winner of ..." until earlier rounds finish).
+  The `playoffs` tool returns each league's Superbowl bracket from the same code as the playoffs page,
+  with who is still in and who is out. In the schedule, games between teams already out are marked Consolation.
   Future games never enter the results tables, so they cannot affect records or totals.
   Games still being played have `status: live`, and answers and caveats say so with the
   snapshot time. Records, head-to-head, and week-in-history count finished games only. 2026

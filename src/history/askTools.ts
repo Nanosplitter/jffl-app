@@ -2,9 +2,11 @@ import { buildCup, type CupId } from '../competitions.ts';
 import { finalsNote } from '../finalsRematch.ts';
 import { slotsLabel } from '../lineups.ts';
 import { injuryName } from '../injury.ts';
+import { projectedWinChance } from '../projections.ts';
 import { MANAGERS } from '../reference.ts';
 import { scoringLabel } from '../scoring.ts';
 import { LEAGUES as LEAGUE_META, type LeagueSlug } from '../types.ts';
+import { playoffBracket, playoffsSet, type PlayoffSeed } from '../v2/playoffs.ts';
 import {
   JFFL_CUP, LEAGUE_CUP, SUPER_BOWL, WEEKLY,
   careers, draftBuckets, rate, recordBook, roundLabel, titleYears,
@@ -718,7 +720,7 @@ export type ToolOutcome =
   | { ok: false; error: string }
   | { ok: true; entity: ReturnType<typeof resolveEntity> };
 
-export const DATA_TOOL_NAMES = ['query_games', 'query_seasons', 'query_players', 'resolve_entity', 'head_to_head', 'manager_career', 'records', 'title_years', 'draft_slot_stats', 'week_slice', 'schedule', 'double_duty', 'scoring_settings', 'manager_profiles', 'could_have', 'player_stats'] as const;
+export const DATA_TOOL_NAMES = ['query_games', 'query_seasons', 'query_players', 'resolve_entity', 'head_to_head', 'manager_career', 'records', 'title_years', 'draft_slot_stats', 'week_slice', 'schedule', 'playoffs', 'double_duty', 'scoring_settings', 'manager_profiles', 'could_have', 'player_stats'] as const;
 export type DataToolName = (typeof DATA_TOOL_NAMES)[number];
 export const isDataTool = (name: string): name is DataToolName => (DATA_TOOL_NAMES as readonly string[]).includes(name);
 
@@ -1004,9 +1006,51 @@ export function runDataTool(ctx: ToolContext, name: DataToolName, args: Record<s
           `Schedule as of ${asOfLabel(asOf)}. Scores are null for games not played yet. Projections are the last ESPN live projection saved for that week; null means none was saved. A cup tie adds those weekly projections and is null when any week of the tie has none. winChance is the scoreboard percent for an undecided league game; it is null once the game is final, when a projection is missing, and on cup ties. series is their all-time record across every competition, and who won a past final when they have met in one. It is null when a name is not a manager. Mention it when it helps; do not recite it for every matchup, and do not invent one.`,
           ...(rows.some(row => row.status === 'live') ? ['Games marked live are still being played, so their scores can change.'] : []),
           ...(scheduledCup ? ['Cup opponents shown as "Winner of ..." depend on games not finished yet. JFFL Cup ties are two-week totals.'] : []),
-          ...(to >= REGULAR_WEEKS ? ['Playoff pairings appear only once ESPN sets them.'] : []),
+          ...(to >= REGULAR_WEEKS ? ['After week 14, round names the Superbowl bracket round. Consolation games are between teams already out of the Superbowl. Use playoffs for the full bracket.'] : []),
         ],
         summary: { currentWeek: current, lastScheduledWeek: last },
+      };
+    }
+    case 'playoffs': {
+      const live = archive.live;
+      if (!live) return fail('The current season is not loaded, so there is no playoff bracket.');
+      const wanted = typeof args.league === 'string' && args.league.trim() ? foldName(args.league).replace(/league$/, '') : null;
+      const metas = LEAGUE_META.filter(meta => live.summaries[meta.slug] && (!wanted || foldName(SHORT_LEAGUE[meta.slug]).replace(/league$/, '') === wanted || foldName(meta.slug) === wanted));
+      if (!metas.length) return fail('No playoff bracket for that league. Use Premier, Championship, or League One.');
+      const ready = metas.filter(meta => playoffsSet(live.summaries[meta.slug]!));
+      if (!ready.length) return fail(`The Superbowl brackets are set after week ${REGULAR_WEEKS} is final. Until then, use standing for the current top eight.`);
+      const label = (side: PlayoffSeed[]) => side.length === 1 ? side[0].manager
+        : side.length === 2 ? `Winner of ${side[0].manager} vs ${side[1].manager}`
+        : side.length ? `One of ${side.map(seed => seed.manager).join(', ')}` : 'To be decided';
+      const rows: Row[] = [];
+      const leagues: Record<string, unknown> = {};
+      for (const meta of ready) {
+        const bracket = playoffBracket(live.summaries[meta.slug]!);
+        const out: string[] = [];
+        for (const round of bracket) {
+          for (const game of round.games) {
+            const loser = game.winner ? (game.winner === game.a[0] ? game.b[0] : game.a[0]) : null;
+            if (loser) out.push(loser.manager);
+            const chance = game.status === null || game.status === 'final' ? null : projectedWinChance(game.aProjected, game.bProjected);
+            rows.push({
+              league: SHORT_LEAGUE[meta.slug], round: round.name, week: round.week,
+              teamA: label(game.a), seedA: game.a.length === 1 ? game.a[0].seed : null, teamB: label(game.b), seedB: game.b.length === 1 ? game.b[0].seed : null,
+              scoreA: game.aScore, scoreB: game.bScore, projectedA: game.aProjected, projectedB: game.bProjected, winChanceA: chance?.home ?? null, winChanceB: chance?.away ?? null,
+              status: game.status === null || game.status === 'pending' ? 'scheduled' : game.status, winner: game.winner?.manager ?? null, loser: loser?.manager ?? null,
+            });
+          }
+        }
+        const field = bracket[0].games.flatMap(game => [...game.a, ...game.b]).map(seed => seed.manager);
+        leagues[SHORT_LEAGUE[meta.slug]] = { stillAlive: field.filter(name => !out.includes(name)), eliminated: out, champion: bracket.at(-1)!.games[0].winner?.manager ?? null };
+      }
+      return {
+        ok: true, title: `${live.season} Superbowl brackets`, columns: inferColumns(['league', 'round', 'week', 'teamA', 'seedA', 'teamB', 'seedB', 'scoreA', 'scoreB', 'projectedA', 'projectedB', 'winChanceA', 'winChanceB', 'status', 'winner', 'loser'], rows), rows,
+        matched: rows.length, truncated: false,
+        caveats: [
+          `Bracket as of ${asOfLabel(asOf)}. One row per game. The pairings are fixed: the 1v8 winner plays the 4v5 winner, and the 2v7 winner plays the 3v6 winner. Teams are never reseeded. A loser is out of the Superbowl even if it still has a consolation game on the schedule.`,
+          ...(rows.some(row => row.status === 'live') ? ['Games marked live belong to the current week, so their scores can change. 0 to 0 means no player has scored yet.'] : []),
+        ],
+        summary: { currentWeek: live.week, leagues },
       };
     }
     case 'week_slice': {
