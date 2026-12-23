@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import type { SummaryMap } from '../src/competitions.ts';
 import { describeCard } from '../src/history/askCards.ts';
 import { createContext, runDataTool } from '../src/history/askTools.ts';
-import { buildLiveSeason } from '../src/history/liveSeason.ts';
+import { finalsNote } from '../src/finalsRematch.ts';
+import { buildLiveSeason, finishedGames } from '../src/history/liveSeason.ts';
 import { parseArchive, type ArchiveFile } from '../src/history/stats.ts';
 import { managerFor } from '../src/reference.ts';
 
@@ -79,4 +80,29 @@ test('there is no bracket until week 14 is final', () => {
   const result = runDataTool(createContext({ ...history, live }), 'playoffs', {});
   assert.equal(result.ok, false);
   assert.match((result as { error: string }).error, /after week 14/);
+});
+
+test('finished playoff games count in head-to-head and game search, and consolation games do not', () => {
+  const { summaries, ctx, name } = semifinalWeek();
+  const superBowl = (a: string, b: string, context: typeof ctx) => (run(context, 'head_to_head', { a, b }).summary as { superBowl: { meetings: number } }).superBowl.meetings;
+  const before = createContext(history);
+  assert.equal(superBowl(name(8), name(1), ctx), superBowl(name(8), name(1), before) + 1);
+  assert.equal(superBowl(name(8), name(4), ctx), superBowl(name(8), name(4), before), 'a live semifinal is not a result yet');
+  assert.equal(superBowl(name(9), name(10), ctx), superBowl(name(9), name(10), before), 'a consolation game never counts');
+  const rows = run(ctx, 'query_games', { filters: [{ field: 'season', op: 'eq', value: 2026 }, { field: 'type', op: 'eq', value: 'Superbowl' }], select: ['round', 'status', 'team'], limit: 60 }).rows;
+  assert.deepEqual([rows.filter(row => row.round === '1' && row.status === 'final').length, rows.filter(row => row.round === '2' && row.status === 'live').length, rows.length], [8, 4, 12]);
+  const live = buildLiveSeason(summaries)!;
+  assert.equal(finishedGames(live).filter(game => game.type === 'Season').every(game => game.week! <= 14), true);
+  const wins = (text: string) => text.match(/\d+/g)!.slice(0, 2).reduce((sum, value) => sum + Number(value), 0);
+  assert.equal(wins(finalsNote(name(8), name(1), 'latest', finishedGames(live).filter(game => game.type === 'Superbowl'))!.text), wins(finalsNote(name(8), name(1))!.text) + 1);
+});
+
+test('the Superbowl is stored as the final', () => {
+  const { summaries, id, name } = semifinalWeek();
+  const league = summaries.premier!;
+  league.week = 17;
+  for (const game of league.weeklyMatchups!) if (game.week === 16) Object.assign(game, { status: 'final', homeScore: 100, awayScore: 90 });
+  league.weeklyMatchups!.push({ ...league.weeklyMatchups![0], id: '17-1', week: 17, homeTeamId: id(4), awayTeamId: id(3), homeScore: 120, awayScore: 110, status: 'final' });
+  const final = buildLiveSeason(summaries)!.games.filter(game => game.type === 'Superbowl' && game.round === '3-Final');
+  assert.deepEqual(final.map(game => [game.teamA, game.teamB, game.scoreA, game.scoreB]), [[name(4), name(3), 120, 110]]);
 });

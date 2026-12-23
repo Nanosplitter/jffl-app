@@ -150,6 +150,29 @@ function regularGames(slug: LeagueSlug, summary: LeagueSummary, roster?: readonl
   return games;
 }
 
+/** Rounds as the workbook stores them, so this year's playoff games line up with past seasons. */
+const BRACKET_ROUNDS: Record<string, string> = { Quarterfinals: '1', Semifinals: '2', Superbowl: '3-Final' };
+
+/** Superbowl bracket games. Consolation games are left out. Like the workbook, they carry no week. */
+function playoffGames(slug: LeagueSlug, summary: LeagueSummary, roster?: readonly ManagerReference[]): LiveGame[] {
+  if (!playoffsSet(summary)) return [];
+  const bracket = playoffBracket(summary);
+  const games: LiveGame[] = [];
+  for (const matchup of summary.weeklyMatchups ?? []) {
+    if (matchup.week <= REGULAR_WEEKS || matchup.status === 'pending') continue;
+    if (matchup.homeScore === null && matchup.awayScore === null) continue;
+    const name = playoffRoundName(summary, matchup, bracket);
+    const teamA = managerName(slug, matchup.homeTeamId, summary, roster);
+    const teamB = managerName(slug, matchup.awayTeamId, summary, roster);
+    if (!name || !teamA || !teamB) continue;
+    games.push({
+      season: summary.season, league: LEAGUE_OF[slug], type: 'Superbowl', round: BRACKET_ROUNDS[name], week: null,
+      teamA, teamB, scoreA: matchup.homeScore, scoreB: matchup.awayScore, status: matchup.status === 'final' ? 'final' : 'live',
+    });
+  }
+  return games;
+}
+
 function cupGames(data: SummaryMap, season: number, roster?: readonly ManagerReference[]): LiveGame[] {
   const games: LiveGame[] = [];
   for (const id of CUPS) {
@@ -347,7 +370,7 @@ export function buildLiveSeason(summaries: SummaryMap, rosters: RosterMap = {}, 
   for (const { slug } of loaded) {
     const summary = summaries[slug]!;
     schedule.push(...leagueSchedule(slug, summary));
-    games.push(...regularGames(slug, summary, managers));
+    games.push(...regularGames(slug, summary, managers), ...playoffGames(slug, summary, managers));
     seasons.push(...seasonRows(slug, summary, champions, managers));
     const roster = rosters[slug];
     if (roster) players.push(...playerWeeks(slug, summary, roster));

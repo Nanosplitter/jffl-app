@@ -71,7 +71,7 @@ export const TABLE_COLUMNS: Record<TableName, Record<string, { type: ColumnType;
     season: { type: 'number', about: 'Season year, 2002 to 2026 (2026 is in progress)' },
     league: { type: 'string', about: 'The competition: Combined, Premier, Championship, League One, or JFFL. Every JFFL Cup game has league JFFL, whichever leagues the managers play in. Use teamLeague for a manager\'s league that season.' },
     type: { type: 'string', about: 'Season (regular season), Cup, or Superbowl' },
-    round: { type: 'string', about: 'Week number for Season games. Cup rounds are labels such as 1, 2, 3, 4, or 5-Final.' },
+    round: { type: 'string', about: 'Week number for Season games. Cup rounds are labels such as 1, 2, 3, 4, or 5-Final. In the Superbowl playoffs since 2004, 1 is a quarterfinal, 2 is a semifinal, and 3-Final is the Superbowl itself.' },
     week: { type: 'number', about: 'Scheduled week. For a regular-season game, the calendar week. For a cup tie, the first week of that round: league cup rounds 1, 2, 3, and 4 are weeks 2, 5, 8, and 11, and JFFL Cup rounds 1 through 5 are weeks 3, 6, 9, 12, and 15. Null only for the Superbowl. Filter type Season when a question is about the league game alone.' },
     lastWeek: { type: 'number', about: 'Last scheduled week of the tie. Same as week for a regular-season game and a league cup. The next week for a JFFL Cup tie, because those scores cover two weeks. Null for the Superbowl.' },
     gameId: { type: 'string', about: 'Same value on both sides of one game. count counts team-rows, so each game is counted twice. Use count_distinct on gameId for the number of matchups.' },
