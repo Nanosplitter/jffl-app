@@ -37,6 +37,7 @@ export function mirrorPage(host: HTMLElement, onReady: (ready: boolean) => void)
   let top = 0;
   let frame = 0;
   let timer = 0;
+  let copiedAt = -Infinity;
   let movedAt = 0;
 
   const align = () => {
@@ -59,6 +60,7 @@ export function mirrorPage(host: HTMLElement, onReady: (ready: boolean) => void)
   };
   const copyPage = () => {
     timer = 0;
+    copiedAt = performance.now();
     // JAI has its own solid backing behind the bar, so there is no page to see through it.
     const covered = !!main.querySelector('.ask-composer');
     if (!covered && main.getElementsByTagName('*').length > MAX_ELEMENTS) { sheet.replaceChildren(); onReady(false); return; }
@@ -67,7 +69,8 @@ export function mirrorPage(host: HTMLElement, onReady: (ready: boolean) => void)
     align();
     onReady(true);
   };
-  const changed = () => { timer ||= window.setTimeout(copyPage, 120); };
+  // A new page shows through at once. A burst of changes after that is copied together.
+  const changed = () => { timer ||= window.setTimeout(copyPage, Math.max(0, copiedAt + 250 - performance.now())); };
   const scrolled = (event: Event) => { if (event.target === document) moved(); else if (event.target instanceof Node && main.contains(event.target)) changed(); };
 
   const mutations = new MutationObserver(changed);

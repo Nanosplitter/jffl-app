@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { lensImage, type Lens } from './glass';
 import { mirrorPage } from './pageMirror';
-import { TABS, TabIcon, TabLinks, tabFor } from './Shell';
+import { TABS, TabLinks, tabFor } from './Shell';
 
 /** Extra page kept around the lens, so its blur has something to blend with at the edges. */
 const BLEED = 16;
@@ -68,39 +68,53 @@ export function TabBar() {
   const solid = useMedia('(prefers-reduced-transparency: reduce)');
   const active = tabFor(pathname);
   const current = TABS.findIndex(tab => tab.id === active);
-  const press = useRef<{ x: number; dragged: boolean } | null>(null);
-  const [held, setHeld] = useState<number | null>(null);
-  const position = held ?? current;
+  const press = useRef<{ x: number; y: number; dragged: boolean } | null>(null);
+  const openedAt = useRef(-Infinity);
+  const [held, setHeld] = useState(false);
+  // The tab the finger chose. It stays chosen until the page has changed, so the highlight never springs back to the old tab on the way.
+  const [chosen, setChosen] = useState<number | null>(null);
+  useEffect(() => setChosen(null), [pathname]);
+  const position = chosen ?? current;
+  const nearest = Math.round(position);
 
   const under = (event: PointerEvent<HTMLElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     return Math.min(TABS.length - 1, Math.max(0, (event.clientX - box.left) / box.width * TABS.length - .5));
   };
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0 || !event.isPrimary) return;
-    press.current = { x: event.clientX, dragged: false };
-    setHeld(Math.round(under(event)));
+    if (event.button !== 0 || !event.isPrimary || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    press.current = { x: event.clientX, y: event.clientY, dragged: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setHeld(true);
+    setChosen(Math.round(under(event)));
   };
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     if (!press.current) return;
-    if (!press.current.dragged) {
-      if (Math.abs(event.clientX - press.current.x) < 6) return;
-      press.current.dragged = true;
-      event.currentTarget.setPointerCapture(event.pointerId);
-    }
-    setHeld(under(event));
+    if (!press.current.dragged && Math.abs(event.clientX - press.current.x) < 6) return;
+    press.current.dragged = true;
+    setChosen(under(event));
   };
-  const release = () => { press.current = null; setHeld(null); };
+  const cancel = () => { press.current = null; setHeld(false); setChosen(null); };
   const onPointerUp = (event: PointerEvent<HTMLElement>) => {
-    // Without a drag, the link under the finger handles it as an ordinary tap.
-    if (press.current?.dragged) navigate(TABS[Math.round(under(event))].to);
-    release();
+    if (!press.current) return;
+    // Letting go well above the bar backs out, like sliding off a button.
+    if (Math.abs(event.clientY - press.current.y) > 60) { cancel(); return; }
+    press.current = null;
+    openedAt.current = event.timeStamp;
+    const tab = Math.round(under(event));
+    setHeld(false);
+    setChosen(tab);
+    navigate(TABS[tab].to, { replace: pathname === TABS[tab].to });
+  };
+  // The press has already opened the tab, so its own click has nothing left to do. Keyboards and screen readers click without a press.
+  const onClickCapture = (event: MouseEvent<HTMLElement>) => {
+    if (event.timeStamp - openedAt.current < 500) event.preventDefault();
   };
 
-  return <nav className={`v2-tabs${held === null ? '' : ' held'}${press.current?.dragged ? ' dragged' : ''}`} style={{ '--position': Math.max(0, position) } as CSSProperties} aria-label="Main"
-    onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={release} onPointerLeave={() => { if (!press.current?.dragged) release(); }}>
+  return <nav className={`v2-tabs${held ? ' held' : ''}${press.current?.dragged ? ' dragged' : ''}`} aria-label="Main"
+    onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={cancel} onClickCapture={onClickCapture}>
     {small && !solid && <Glass />}
-    <div className={`v2-tabs-row${position >= 0 ? ' selecting' : ''}`}><TabLinks className="v2-tab" /></div>
-    {position >= 0 && <div className="v2-tabs-selected" aria-hidden="true"><div className="v2-tabs-tinted">{TABS.map(tab => <span key={tab.id} className="v2-tab"><TabIcon tab={tab} /><span>{tab.label}</span></span>)}</div></div>}
+    {position >= 0 && <div className="v2-tabs-selected" style={{ transform: `translateX(${position * 100}%)` }} aria-hidden="true"><span /></div>}
+    <div className="v2-tabs-row"><TabLinks className="v2-tab" selected={position >= 0 ? TABS[nearest].id : null} /></div>
   </nav>;
 }
