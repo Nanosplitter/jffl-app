@@ -8,6 +8,7 @@ permissions:
   contents: write
   pull-requests: write
   actions: write
+  issues: write
 
 jobs:
   merge:
@@ -37,6 +38,13 @@ jobs:
       # A merge made by a workflow does not start other workflows, so the deploy is started here.
       - name: Deploy
         run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/dispatches" -f ref=main -f 'inputs[target]=changed'
+
+      # GitHub does not act on "Closes #" when a workflow does the merge.
+      - name: Close the feedback issue
+        run: |
+          issue="${BRANCH#feedback/}"
+          issue="${issue%%-*}"
+          if [[ "$issue" =~ ^[0-9]+$ ]]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$issue" -f state=closed -f state_reason=completed > /dev/null; fi
 
       - name: Delete the branch
         run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" || true
