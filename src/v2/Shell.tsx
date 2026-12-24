@@ -5,8 +5,9 @@ import { AccountButton } from '../account';
 
 type Tab = 'today' | 'tables' | 'jai' | 'history';
 
-/** Which of the four tabs a page belongs to. */
-export function tabFor(pathname: string): Tab {
+/** Which of the four tabs a page belongs to, or null when it is outside them. */
+export function tabFor(pathname: string): Tab | null {
+  if (pathname === '/feedback') return null;
   if (pathname.startsWith('/archive/ask')) return 'jai';
   if (pathname.startsWith('/archive') || pathname === '/history' || pathname.startsWith('/history/')) return 'history';
   if (/^\/(tables|playoffs|league|cups|summary|weekly|players)(\/|$)/.test(pathname)) return 'tables';

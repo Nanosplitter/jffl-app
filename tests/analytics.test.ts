@@ -18,6 +18,11 @@ test('names the main pages people open', () => {
   assert.equal(screenName('/players/premier'), 'Players');
   assert.equal(screenName('/players/4249084'), 'Player');
   assert.equal(screenName('/summary/championship'), 'Standings');
+  assert.equal(screenName('/tables'), 'Tables');
+  assert.equal(pageContext('/tables/premier').screen, 'Tables · Premier League');
+  assert.equal(screenName('/playoffs'), 'Playoffs');
+  assert.equal(pageContext('/playoffs/championship').screen, 'Playoffs · Championship');
+  assert.equal(screenName('/feedback'), 'Feedback');
   assert.equal(screenName('/weekly/4'), 'Weekly roundup');
   assert.equal(screenName('/cups/jffl'), 'Cups');
   assert.equal(screenName('/cups/jffl/match/12'), 'Cup match');
