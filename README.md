@@ -533,3 +533,5 @@ as verified today. The first version covers the 2026 season and rostered players
 it does not include free agents, historical ESPN season browsing, roster writes,
 or AI advice. The separately supplied historical commissioner records are shown
 as a source snapshot.
+
+Pull requests get their own preview site while they are open.
