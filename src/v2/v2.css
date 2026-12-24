@@ -74,9 +74,8 @@ body { background: var(--canvas); }
   :root { --tabbar-gap: 4px; --glass-shadow: 0 0 4px rgba(0,0,0,.18); }
   :root[data-theme=dark] { --glass-shadow: 0 0 4px rgba(0,0,0,.6); }
 } }
-/* The dock spans the whole bottom edge, and only the bar in it can be touched. */
-.v2-dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 0 20px calc(var(--tabbar-gap) + env(safe-area-inset-bottom, 0px)); pointer-events: none; }
-.v2-tabs { position: relative; box-sizing: border-box; height: var(--tabbar-height); pointer-events: auto; max-width: 440px; margin-inline: auto; padding: 4px; border-radius: 999px; box-shadow: var(--glass-shadow); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+/* Keep this under nine tenths of the page. Safari fills the space under its pill with a flat color when a wider bar sits this close to the edge. */
+.v2-tabs { position: fixed; left: max(20px, 6vw); right: max(20px, 6vw); bottom: calc(var(--tabbar-gap) + env(safe-area-inset-bottom, 0px)); z-index: 30; box-sizing: border-box; height: var(--tabbar-height); max-width: 440px; margin-inline: auto; padding: 4px; border-radius: 999px; box-shadow: var(--glass-shadow); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 /* The tint and the light along the rim. */
 .v2-tabs::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--glass); backdrop-filter: blur(14px) saturate(1.8); }
 .v2-tabs:has(.v2-glass.ready)::before { backdrop-filter: none; }
@@ -112,7 +111,7 @@ main { padding-bottom: calc(var(--tabbar) + 32px); }
 @media (min-width: 900px) {
   :root { --tabbar: 0px; }
   .v2-top-nav { display: flex; }
-  .v2-dock { display: none; }
+  .v2-tabs { display: none; }
   .v2-top-inner { padding: 12px 32px; }
 }
 
