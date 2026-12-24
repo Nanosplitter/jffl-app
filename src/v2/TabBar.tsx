@@ -111,10 +111,10 @@ export function TabBar() {
     if (event.timeStamp - openedAt.current < 500) event.preventDefault();
   };
 
-  return <div className="v2-dock"><nav className={`v2-tabs${held ? ' held' : ''}${press.current?.dragged ? ' dragged' : ''}`} aria-label="Main"
+  return <nav className={`v2-tabs${held ? ' held' : ''}${press.current?.dragged ? ' dragged' : ''}`} aria-label="Main"
     onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={cancel} onClickCapture={onClickCapture}>
     {small && !solid && <Glass />}
     {position >= 0 && <div className="v2-tabs-selected" style={{ transform: `translateX(${position * 100}%)` }} aria-hidden="true"><span /></div>}
     <div className="v2-tabs-row"><TabLinks className="v2-tab" selected={position >= 0 ? TABS[nearest].id : null} /></div>
-  </nav></div>;
+  </nav>;
 }
