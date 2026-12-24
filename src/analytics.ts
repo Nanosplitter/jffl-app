@@ -16,6 +16,8 @@ export function screenName(pathname: string) {
   if (root === 'matchday') return 'Matchday';
   if (root === 'players') return !a || a === 'available' || leagueSlugs.has(a) ? 'Players' : 'Player';
   if (root === 'summary') return 'Standings';
+  if (root === 'tables') return 'Tables';
+  if (root === 'playoffs') return 'Playoffs';
   if (root === 'weekly') return 'Weekly roundup';
   if (root === 'feedback') return 'Feedback';
   if (root === 'cups') return b === 'match' ? 'Cup match' : 'Cups';
@@ -63,6 +65,7 @@ export function pageContext(pathname: string, search = ''): PageContext {
   else if (root === 'players' && a && leagueSlugs.has(a)) screen = b === 'available' ? `Available players · ${leagueName(a)}` : `Players · ${leagueName(a)}`;
   else if (root === 'players' && a) screen = `Player · ${a}`;
   else if (root === 'summary' && a && leagueSlugs.has(a)) screen = `Standings · ${leagueName(a)}`;
+  else if ((root === 'tables' || root === 'playoffs') && a && leagueSlugs.has(a)) screen = `${screenName(pathname)} · ${leagueName(a)}`;
   else if (root === 'weekly' && a) screen = `Week ${a}`;
   else if (root === 'cups' && a && b === 'match' && c) screen = `Cup match · ${cupLabel(a)} · ${c}`;
   else if (root === 'cups' && a && b === 'round' && c && d === 'highlight' && e) screen = `Cup · ${cupLabel(a)} · ${c} · ${decode(e)}`;
@@ -161,7 +164,7 @@ function groupFor(pathname: string) {
   if (!root || root === 'league') return 'Leagues';
   if (root === 'matchday') return 'Matchday';
   if (root === 'players') return 'Players';
-  if (root === 'summary') return 'Standings';
+  if (root === 'summary' || root === 'tables' || root === 'playoffs') return 'Standings';
   if (root === 'weekly') return 'Weekly';
   if (root === 'cups') return 'Cups';
   if (root === 'history') return 'History';
