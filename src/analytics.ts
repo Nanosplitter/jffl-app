@@ -17,6 +17,7 @@ export function screenName(pathname: string) {
   if (root === 'players') return !a || a === 'available' || leagueSlugs.has(a) ? 'Players' : 'Player';
   if (root === 'summary') return 'Standings';
   if (root === 'weekly') return 'Weekly roundup';
+  if (root === 'feedback') return 'Feedback';
   if (root === 'cups') return b === 'match' ? 'Cup match' : 'Cups';
   if (root === 'history') return a === 'cup' ? 'Cup history' : 'History';
   if (root === 'archive') {

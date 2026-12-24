@@ -1,8 +1,11 @@
 import { initializeApp, getApps } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { defineSecret } from 'firebase-functions/params';
 import { onRequest, type Request } from 'firebase-functions/v2/https';
 import { answerExcerpt } from '../../src/socialPreview.ts';
 import { joinRosterWeeks, rosterWeekId, rosterWeeks, ROSTER_WEEKS, type StoredRoster } from '../../src/rosterWeeks.ts';
+import { handleFeedback, visitorCode } from './feedback.ts';
+import { firestoreDeps } from './feedbackStore.ts';
 import { handleGallery, handleImage, handlePage, type SocialStore } from './http.ts';
 
 if (!getApps().length) initializeApp();
@@ -80,4 +83,24 @@ export const socialImage = onRequest({ region, memory: '512MiB', timeoutSeconds:
 export const socialGallery = onRequest({ region, memory: '1GiB', timeoutSeconds: 60, maxInstances: 2, concurrency: 1 }, async (req, res) => {
   const result = await handleGallery(store(), 'Examples use the current public league snapshots.');
   res.set(result.headers).status(result.status).send(result.body);
+});
+
+const githubAppId = defineSecret('GITHUB_APP_ID');
+const githubAppPrivateKey = defineSecret('GITHUB_APP_PRIVATE_KEY');
+const githubAppInstallationId = defineSecret('GITHUB_APP_INSTALLATION_ID');
+
+export const siteFeedback = onRequest({ region, memory: '256MiB', timeoutSeconds: 30, maxInstances: 2, concurrency: 10, secrets: [githubAppId, githubAppPrivateKey, githubAppInstallationId] }, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  // A JSON body makes a browser ask permission before another site can post here, and none is given.
+  if (req.method === 'POST' && !req.is('application/json')) { res.status(415).send({ error: 'type' }); return; }
+  try {
+    const app = { id: githubAppId.value().trim(), privateKey: githubAppPrivateKey.value(), installationId: githubAppInstallationId.value().trim() };
+    const day = new Date().toISOString().slice(0, 10);
+    const address = header(req, 'fastly-client-ip') || header(req, 'x-forwarded-for') || req.ip || 'unknown';
+    const result = await handleFeedback(req.method, req.body, visitorCode(address, app.privateKey, day), firestoreDeps(getFirestore(), app, day));
+    res.status(result.status).send(result.body);
+  } catch (error) {
+    console.error(`JFFL feedback could not be saved: ${error instanceof Error ? error.message : String(error)}`);
+    res.status(500).send({ error: 'failed' });
+  }
 });

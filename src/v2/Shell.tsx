@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Moon, Sun } from 'lucide-react';
+import { MessageSquarePlus, Moon, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AccountButton } from '../account';
 
@@ -30,10 +30,12 @@ function TabLinks({ className }: { className: string }) {
 }
 
 export function TopBar({ dark, onTheme }: { dark: boolean; onTheme: () => void }) {
+  const { pathname, search } = useLocation();
   return <header className="v2-top"><div className="v2-top-inner">
     <Link to="/" className="v2-brand" aria-label="JFFL home">JFFL</Link>
     <nav className="v2-top-nav" aria-label="Main"><TabLinks className="v2-top-link" /></nav>
     <div className="v2-top-tools">
+      <Link to="/feedback" state={{ from: `${pathname}${search}` }} className="v2-icon-button" aria-label="Send feedback" title="Send feedback"><MessageSquarePlus size={19} /></Link>
       <button type="button" className="v2-icon-button" aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'} aria-pressed={dark} onClick={onTheme}>{dark ? <Sun size={19} /> : <Moon size={19} />}</button>
       <AccountButton />
     </div>
