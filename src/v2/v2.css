@@ -65,12 +65,17 @@ body { background: var(--canvas); }
 .v2-top .account-button { min-height: 40px; border-radius: 20px; padding: 0 14px; background: var(--surface); color: var(--text); font-size: 13px; }
 .v2-top .account-panel { border-radius: 12px; }
 
-.v2-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; background: color-mix(in srgb, var(--surface) 96%, transparent); backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
-.v2-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 9px 0 8px; color: var(--muted); font-size: 12px; font-weight: 500; }
-.v2-tab:hover { text-decoration: none; color: var(--text); }
+/* The tab bar is a glass capsule floating over the page. --tabbar is the space it takes up: its height plus the gap below it. */
+:root { --tabbar: 74px; --tabbar-gap: 12px; --glass: rgba(255,255,255,.62); --glass-edge: rgba(255,255,255,.85); --glass-selected: rgba(20,23,26,.07); --glass-shadow: 0 8px 28px rgba(0,0,0,.16), 0 1px 4px rgba(0,0,0,.08); }
+:root[data-theme=dark] { --glass: rgba(34,39,44,.58); --glass-edge: rgba(255,255,255,.16); --glass-selected: rgba(255,255,255,.13); --glass-shadow: 0 8px 28px rgba(0,0,0,.5); }
+.v2-tabs { position: fixed; left: 20px; right: 20px; bottom: calc(var(--tabbar-gap) + env(safe-area-inset-bottom, 0px)); z-index: 30; box-sizing: border-box; height: calc(var(--tabbar) - var(--tabbar-gap)); max-width: 440px; margin-inline: auto; padding: 4px; display: flex; border-radius: 999px; background: var(--glass); backdrop-filter: blur(18px) saturate(1.8); box-shadow: inset 0 0 0 1px var(--glass-edge), var(--glass-shadow); }
+.v2-tabs-selected { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 999px; background: var(--glass-selected); transform: translateX(calc(var(--position) * 100%)); transition: transform .35s cubic-bezier(.3, 1.25, .5, 1); }
+.v2-tab { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 999px; color: var(--text); font-size: 11px; font-weight: 600; }
+.v2-tab:hover { text-decoration: none; }
 .v2-tab.active { color: var(--accent-ink); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .v2-tabs-selected { transition: none; } }
+@media (prefers-reduced-transparency: reduce) { .v2-tabs { background: var(--surface); backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--line), var(--glass-shadow); } }
 
-:root { --tabbar: 66px; }
 main { padding-bottom: calc(var(--tabbar) + 32px); }
 .v2-footer { padding: 18px 20px calc(var(--tabbar) + 18px); border-top: 1px solid var(--line); max-width: 1240px; }
 
@@ -256,8 +261,8 @@ a.v2-card:hover { text-decoration: none; }
 }
 /* Short landscape screens: a slimmer tab bar so the page keeps its height. */
 @media (max-height: 520px) and (max-width: 899px) {
-  :root { --tabbar: 46px; }
-  .v2-tab { flex-direction: row; justify-content: center; gap: 8px; padding: 10px 0; font-size: 13px; }
+  :root { --tabbar: 52px; --tabbar-gap: 8px; }
+  .v2-tab { flex-direction: row; gap: 8px; font-size: 13px; }
   .v2-tab svg { width: 20px; height: 20px; }
   .v2-top-inner { padding-block: 6px; }
   .v2-title h1 { font-size: 32px; }
@@ -550,8 +555,6 @@ a.v2-card:hover { text-decoration: none; }
   :root .ask-threads-backdrop { z-index: 40; }
   :root .ask-threads.open { z-index: 41; }
 }
-.v2-tabs { box-sizing: border-box; height: calc(var(--tabbar) + env(safe-area-inset-bottom, 0px)); }
-.v2-tab { justify-content: center; }
 
 /* JAI */
 :root .v2-jai { max-width: 720px; margin: 0 auto; }
@@ -585,7 +588,11 @@ a.v2-pill-button:hover { text-decoration: none; }
 .v2-jai-send { position: absolute; right: 6px; bottom: 6px; width: 40px; height: 40px; border-radius: 20px; border: 0; background: var(--accent); color: #fff; display: grid; place-items: center; }
 .v2-jai-send:disabled { opacity: .45; }
 @media (max-width: 720px) {
-  :root .v2-jai .ask-composer { padding: 8px 14px 10px; background: color-mix(in srgb, var(--canvas) 92%, transparent); backdrop-filter: blur(8px); box-shadow: none; }
+  :root .v2-jai .ask-composer { padding: 8px 14px 10px; }
+}
+/* The conversation fades out behind the question box and the floating tab bar. */
+@media (max-width: 899px) {
+  :root .v2-jai .ask-composer::before { content: ''; position: absolute; z-index: -1; inset: -16px 0 calc(-1 * var(--tabbar) - env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, var(--canvas) 40px); pointer-events: none; }
 }
 :root .v2-jai .ask-starters button, :root .v2-jai .ask-chips button { width: auto; max-width: 100%; }
 :root .v2-jai .ask-actions .ask-email-copy { width: 100%; justify-self: stretch; }

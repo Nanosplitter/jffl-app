@@ -1,6 +1,6 @@
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { MessageSquarePlus, Moon, Sun } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { AccountButton } from '../account';
 
 type Tab = 'today' | 'tables' | 'jai' | 'history';
@@ -44,5 +44,11 @@ export function TopBar({ dark, onTheme }: { dark: boolean; onTheme: () => void }
 }
 
 export function TabBar() {
-  return <nav className="v2-tabs" aria-label="Main"><TabLinks className="v2-tab" /></nav>;
+  const { pathname } = useLocation();
+  const active = tabFor(pathname);
+  const position = TABS.findIndex(tab => tab.id === active);
+  return <nav className="v2-tabs" aria-label="Main">
+    {position >= 0 && <span className="v2-tabs-selected" style={{ '--position': position } as CSSProperties} aria-hidden="true" />}
+    <TabLinks className="v2-tab" />
+  </nav>;
 }
