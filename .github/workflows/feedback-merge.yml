@@ -39,6 +39,9 @@ jobs:
       - name: Deploy
         run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/dispatches" -f ref=main -f 'inputs[target]=changed'
 
+      - name: Take down the preview site
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/preview.yml/dispatches" -f ref=main -f "inputs[number]=$NUMBER"
+
       # GitHub does not act on "Closes #" when a workflow does the merge.
       - name: Close the feedback issue
         run: |

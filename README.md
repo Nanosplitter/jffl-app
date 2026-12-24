@@ -285,6 +285,15 @@ tab. When the owner approves it, `feedback-merge.yml` merges and deploys it. Thi
 to create and approve pull requests" in the repository's Actions settings. See `AGENTS.md` for the branch and
 commit format.
 
+## Pull request previews
+
+Every open pull request from this repository has its own site, linked at the top of its description.
+`preview.yml` publishes it to the Firebase Hosting channel `pr-<number>` and deletes it when the pull request
+closes. A daily run removes any that were left behind. Previews use the live Firestore data, sign-in, and
+functions, so signing in there changes the same account as on jffl.org. They are kept out of Analytics and
+search engines. The deploy account needs permission to edit the Google sign-in domains in `jffl-live-colin` and
+the allowed domains of the JAI reCAPTCHA key.
+
 ## Link previews
 
 Shared links get a 1200×630 card and a specific title. Chat apps read the first HTML response, so the preview is not taken from the React page after it loads.

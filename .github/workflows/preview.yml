@@ -1,0 +1,144 @@
+name: PR preview
+
+# Every open pull request from this repository has its own site on a Firebase Hosting
+# preview channel named pr-<number>. It uses the live data and the live functions.
+# Whatever starts this workflow, it looks at the pull request and makes the site match:
+# open means published, closed means deleted.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+  # A pull request opened or merged by a workflow sends no pull_request event, so
+  # feedback-pr.yml and feedback-merge.yml start this one directly.
+  workflow_dispatch:
+    inputs:
+      number:
+        description: Pull request number
+        required: true
+        type: string
+  # Removes a site that was left behind.
+  schedule:
+    - cron: '41 9 * * *'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number || inputs.number || 'cleanup' }}
+  cancel-in-progress: true
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  PROJECT: jffl-live-colin
+  FIREBASE: npx -y firebase-tools@latest --project jffl-live-colin --non-interactive
+
+jobs:
+  preview:
+    name: Match the preview to the pull request
+    # A fork has no access to the deploy credentials.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - name: Look at the pull request
+        id: pr
+        env:
+          NUMBER: ${{ github.event.pull_request.number || inputs.number }}
+        run: |
+          if [ -z "$NUMBER" ]; then echo "action=cleanup" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if ! [[ "$NUMBER" =~ ^[0-9]+$ ]]; then echo "::error::Not a pull request number."; exit 1; fi
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER")
+          action=delete
+          if [ "$(jq -r .state <<< "$pr")" = open ]; then
+            if [ "$(jq -r '.head.repo.full_name // ""' <<< "$pr")" != "$GITHUB_REPOSITORY" ]; then echo "::error::Previews are only for branches of this repository."; exit 1; fi
+            action=publish
+          fi
+          { echo "action=$action"; echo "number=$NUMBER"; echo "sha=$(jq -r .head.sha <<< "$pr")"; } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.pr.outputs.action == 'publish' && steps.pr.outputs.sha || 'main' }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Write the client config
+        env:
+          PRODUCTION_ENV: ${{ secrets.PRODUCTION_ENV }}
+        run: |
+          printf '%s\n' "$PRODUCTION_ENV" \
+            | grep -Ev '^(VITE_APPCHECK_DEBUG_TOKEN|VITE_ASK_MOCK|VITE_USE_EMULATORS)=' \
+            > .env.production.local
+
+      - name: Build the site
+        if: steps.pr.outputs.action == 'publish'
+        run: |
+          npm ci
+          npm run build
+          # The link preview functions would answer with the live site's page, so the preview serves its own.
+          jq '{hosting: (.hosting
+            | .rewrites |= map(select((.function.functionId // "") | startswith("social") | not))
+            | .headers[0].headers += [{key: "X-Robots-Tag", value: "noindex"}])}' firebase.json > firebase.preview.json
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+
+      # firebase-tools also adds the site to the Google sign-in domains, and removes it on delete.
+      - name: Publish
+        id: publish
+        if: steps.pr.outputs.action == 'publish'
+        env:
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          $FIREBASE hosting:channel:deploy "pr-$NUMBER" --config firebase.preview.json --expires 30d --json > deploy.json || { cat deploy.json; exit 1; }
+          url=$(jq -er '.result[].url' deploy.json)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete previews of closed pull requests
+        if: steps.pr.outputs.action != 'publish'
+        env:
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          $FIREBASE hosting:channel:list --json > channels.json
+          for channel in $(jq -r '.result.channels[].name | split("/") | last | select(test("^pr-[0-9]+$"))' channels.json); do
+            number="${channel#pr-}"
+            if [ -n "$NUMBER" ] && [ "$number" != "$NUMBER" ]; then continue; fi
+            if [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq .state)" = closed ]; then
+              $FIREBASE hosting:channel:delete "$channel" --force
+            fi
+          done
+
+      # JAI only answers on the domains of its reCAPTCHA key. The list is rebuilt from the
+      # previews that exist, so it stays right even if an earlier run stopped halfway.
+      - name: Let JAI work on the open previews
+        run: |
+          key=$(sed -n 's/^VITE_RECAPTCHA_SITE_KEY=//p' .env.production.local | tr -d "\"' \r")
+          project=$(sed -n 's/^VITE_AI_FIREBASE_PROJECT_ID=//p' .env.production.local | tr -d "\"' \r")
+          $FIREBASE hosting:channel:list --json > channels.json
+          hosts=$(jq -c '[.result.channels[] | select(.name | test("/pr-[0-9]+$")) | .url | sub("^https://"; "") | sub("/.*$"; "")]' channels.json)
+          call() {
+            curl -sS --fail-with-body -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "x-goog-user-project: $project" -H 'Content-Type: application/json' "$@"
+          }
+          api="https://recaptchaenterprise.googleapis.com/v1/projects/$project/keys/$key"
+          call "$api" > key.json || { jq -r '.error.message' key.json; exit 1; }
+          jq --argjson hosts "$hosts" --arg prefix "$PROJECT--pr-" '{webSettings: (.webSettings
+            | .allowedDomains = ([.allowedDomains[]? | select(startswith($prefix) | not)] + $hosts | unique))}' key.json > wanted.json
+          if [ "$(jq -cS '.webSettings.allowedDomains | sort' key.json)" = "$(jq -cS '.webSettings.allowedDomains' wanted.json)" ]; then echo "Already up to date."; exit 0; fi
+          call -X PATCH "$api?updateMask=webSettings" -d @wanted.json > updated.json || { jq -r '.error.message' updated.json; exit 1; }
+          jq -c '.webSettings.allowedDomains' updated.json
+
+      - name: Link it from the description
+        if: always() && steps.pr.outputs.number != '' && (steps.publish.outputs.url != '' || steps.pr.outputs.action == 'delete')
+        env:
+          NUMBER: ${{ steps.pr.outputs.number }}
+          URL: ${{ steps.publish.outputs.url }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.body // ""' > before.md
+          sed '/^<!-- preview -->/,/^<!-- end preview -->/d' before.md > rest.md
+          if [ -n "$URL" ]; then { printf '<!-- preview -->\n**[Open the preview site](%s)**\n<!-- end preview -->\n' "$URL"; cat rest.md; } > after.md; else cp rest.md after.md; fi
+          if ! cmp -s before.md after.md; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" -F body=@after.md > /dev/null; fi

@@ -13,6 +13,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -97,6 +98,7 @@ jobs:
               --title "$(git log -1 --format=%s "$first")" --body-file "$RUNNER_TEMP/body.md" \
               --assignee Nanosplitter --reviewer Nanosplitter
             number=$(gh pr list --head "$GITHUB_REF_NAME" --state open --json number --jq '.[0].number')
+            echo "opened=true" >> "$GITHUB_OUTPUT"
           fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
 
@@ -121,3 +123,10 @@ jobs:
           description=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.body // ""' | sed '/^<!-- screenshots -->/,/^<!-- end screenshots -->/d')
           printf '%s\n\n<!-- screenshots -->\n%s\n<!-- end screenshots -->\n' "$description" "$report" > "$RUNNER_TEMP/description.md"
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" -F body=@"$RUNNER_TEMP/description.md" > /dev/null
+
+      # A pull request opened by a workflow does not start other workflows. Later pushes do.
+      - name: Start the preview site
+        if: always() && steps.pr.outputs.opened == 'true'
+        env:
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/preview.yml/dispatches" -f ref=main -f "inputs[number]=$NUMBER"
