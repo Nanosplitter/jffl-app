@@ -1,0 +1,24 @@
+<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><style>
+body{margin:0;font:600 15px sans-serif;background:#fff}.v{position:relative;height:104px;margin:0 0 6px;overflow:hidden}
+.pg{position:absolute;left:0;top:0;width:390px;height:104px;background:repeating-linear-gradient(90deg,#e33 0 2px,transparent 2px 30px),repeating-linear-gradient(#06c 0 2px,transparent 2px 13px),#fff}
+.pg b{position:absolute;left:12px;top:36px}.pg i{position:absolute;right:20px;top:60px}
+.bar{position:absolute;left:20px;top:21px;width:350px;height:62px;border-radius:99px;overflow:hidden;box-shadow:0 0 0 1px #000}
+.lens{position:absolute}.clip{position:absolute;inset:0;overflow:hidden;background:#fff}small{position:absolute;right:0;top:0;background:#ff0;z-index:9;font:11px sans-serif}
+</style><script src=g.js></script><body><script>
+const im=G.lensImage({width:350,height:62,rim:22,thickness:31});let n=0;const later=[];
+function V(name,o){const B=o.bleed??16,W=350+2*B,H=62+2*B,id='f'+n++;const F=o.region||`x="0" y="0" width="${W}" height="${H}" filterUnits="userSpaceOnUse"`;
+const blur=o.blur??0;const body=o.id?'<feOffset dx="0" dy="0"/>':`<feFlood flood-color="rgb(128,128,128)" result="fl"/><feImage href="${im.href}" x="${B}" y="${B}" width="350" height="62" preserveAspectRatio="none" result="s"/><feMerge result="m"><feMergeNode in="fl"/><feMergeNode in="s"/></feMerge><feDisplacementMap in="SourceGraphic" in2="m" scale="${im.reach*2}" xChannelSelector="R" yChannelSelector="G"/>`;
+const pg='<div class=pg><b>League One 117</b><i>Table 59</i></div>';
+const d=document.createElement('div');d.className='v';d.innerHTML=pg+`<div class=bar><svg width=0 height=0 style="position:absolute"><filter id="${id}" ${F} primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB">${body}</filter></svg><div class=lens style="inset:${-B}px;filter:url(#${id});${o.lens||''}"><div class=clip style="${o.clip||''}"><div class=mv style="position:absolute;left:0;top:0;transform:translate(${B-20}px,${B-21}px)">${pg}</div></div></div></div><small>${name}</small>`;
+document.body.append(d);
+if(o.move)later.push(()=>{const m=d.querySelector('.mv'),l=d.querySelector('.lens'),f=d.querySelector('filter');d.firstChild.style.transform='translateY(20px)';m.style.transform=`translate(${B-20}px,${B-1}px)`;if(o.move=='rot'){f.id=id+'z';l.style.filter=`url(#${id}z)`}})}
+V('1 plain copy filter only (feOffset)',{id:1});
+V('2 user, bleed',{});
+V('3 user, no bleed',{bleed:0});
+V('4 bbox region, bleed',{region:'x="0" y="0" width="1" height="1"'});
+V('5 contain strict',{clip:'contain:strict'});
+V('6 will-change',{lens:'will-change:transform'});
+V('7 moved 20px, same id',{move:'same',clip:'contain:strict'});
+V('8 moved 20px, new id',{move:'rot',clip:'contain:strict'});
+setTimeout(()=>later.forEach(f=>f()),1200);
+</script>
