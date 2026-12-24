@@ -104,7 +104,7 @@ jobs:
         env:
           NUMBER: ${{ steps.pr.outputs.number }}
         run: |
-          $FIREBASE hosting:channel:list --json > channels.json
+          $FIREBASE hosting:channel:list --json > channels.json || { cat channels.json; exit 1; }
           for channel in $(jq -r '.result.channels[].name | split("/") | last | select(test("^pr-[0-9]+$"))' channels.json); do
             number="${channel#pr-}"
             if [ -n "$NUMBER" ] && [ "$number" != "$NUMBER" ]; then continue; fi
@@ -136,6 +136,11 @@ jobs:
       group: preview-jai-domains
       cancel-in-progress: false
     steps:
+      # firebase-tools only runs next to a firebase.json.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
       - name: Write the client config
         env:
           PRODUCTION_ENV: ${{ secrets.PRODUCTION_ENV }}
@@ -155,7 +160,7 @@ jobs:
         run: |
           key=$(sed -n 's/^VITE_RECAPTCHA_SITE_KEY=//p' .env.production.local | tr -d "\"' \r")
           project=$(sed -n 's/^VITE_AI_FIREBASE_PROJECT_ID=//p' .env.production.local | tr -d "\"' \r")
-          $FIREBASE hosting:channel:list --json > channels.json
+          $FIREBASE hosting:channel:list --json > channels.json || { cat channels.json; exit 1; }
           hosts=$(jq -c '[.result.channels[] | select(.name | test("/pr-[0-9]+$")) | .url | sub("^https://"; "") | sub("/.*$"; "")]' channels.json)
           call() {
             curl -sS --fail-with-body -H "Authorization: Bearer $(gcloud auth print-access-token)" -H "x-goog-user-project: $project" -H 'Content-Type: application/json' "$@"
