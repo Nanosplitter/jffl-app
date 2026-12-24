@@ -39,7 +39,8 @@ import { DEFAULT_AVAILABLE_SORT, availableRows, comparePlayers, lineupSwaps, ros
 import { byeWeek } from './byeWeeks';
 import { canStillSwing, closestListed, closestOpen, compareByLineup, pointsStillToPlay, slotLabel, slotsLabel } from './lineups';
 import { BackTrail, SiteBack, usePageLabel } from './BackLink';
-import { TabBar, TopBar } from './v2/Shell';
+import { TopBar } from './v2/Shell';
+import { TabBar } from './v2/TabBar';
 import { Face } from './v2/Starters';
 import { TodayPage } from './v2/TodayPage';
 import { PlayoffsPage } from './v2/PlayoffsPage';
