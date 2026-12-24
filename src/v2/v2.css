@@ -65,16 +65,38 @@ body { background: var(--canvas); }
 .v2-top .account-button { min-height: 40px; border-radius: 20px; padding: 0 14px; background: var(--surface); color: var(--text); font-size: 13px; }
 .v2-top .account-panel { border-radius: 12px; }
 
-/* The tab bar is a glass capsule floating over the page. --tabbar is the space it takes up: its height plus the gap below it. */
-:root { --tabbar: 74px; --tabbar-gap: 12px; --glass: rgba(255,255,255,.62); --glass-edge: rgba(255,255,255,.85); --glass-selected: rgba(20,23,26,.07); --glass-shadow: 0 8px 28px rgba(0,0,0,.16), 0 1px 4px rgba(0,0,0,.08); }
-:root[data-theme=dark] { --glass: rgba(34,39,44,.58); --glass-edge: rgba(255,255,255,.16); --glass-selected: rgba(255,255,255,.13); --glass-shadow: 0 8px 28px rgba(0,0,0,.5); }
-.v2-tabs { position: fixed; left: 20px; right: 20px; bottom: calc(var(--tabbar-gap) + env(safe-area-inset-bottom, 0px)); z-index: 30; box-sizing: border-box; height: calc(var(--tabbar) - var(--tabbar-gap)); max-width: 440px; margin-inline: auto; padding: 4px; display: flex; border-radius: 999px; background: var(--glass); backdrop-filter: blur(18px) saturate(1.8); box-shadow: inset 0 0 0 1px var(--glass-edge), var(--glass-shadow); }
-.v2-tabs-selected { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 999px; background: var(--glass-selected); transform: translateX(calc(var(--position) * 100%)); transition: transform .35s cubic-bezier(.3, 1.25, .5, 1); }
-.v2-tab { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 999px; color: var(--text); font-size: 11px; font-weight: 600; }
+/* The tab bar is a glass capsule floating over the page. --tabbar is the space it takes up: its height plus the gap below it.
+   --position is the selected tab, and can sit between two tabs while the highlight moves. */
+@property --position { syntax: '<number>'; inherits: true; initial-value: 0; }
+:root { --tabbar: 74px; --tabbar-gap: 12px; --glass: rgba(255,255,255,.58); --glass-rim: rgba(255,255,255,.95); --glass-rim-far: rgba(255,255,255,.35); --glass-selected: rgba(20,23,26,.08); --glass-shadow: 0 8px 28px rgba(0,0,0,.16), 0 1px 4px rgba(0,0,0,.1); }
+:root[data-theme=dark] { --glass: rgba(28,32,36,.56); --glass-rim: rgba(255,255,255,.42); --glass-rim-far: rgba(255,255,255,.08); --glass-selected: rgba(255,255,255,.14); --glass-shadow: 0 8px 28px rgba(0,0,0,.5); }
+.v2-tabs { position: fixed; left: 20px; right: 20px; bottom: calc(var(--tabbar-gap) + env(safe-area-inset-bottom, 0px)); z-index: 30; box-sizing: border-box; height: calc(var(--tabbar) - var(--tabbar-gap)); max-width: 440px; margin-inline: auto; padding: 4px; border-radius: 999px; box-shadow: var(--glass-shadow); transition: --position .4s cubic-bezier(.3, 1.3, .5, 1); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.v2-tabs.dragged { transition-duration: .08s; }
+/* The tint and the light along the rim. */
+.v2-tabs::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--glass); backdrop-filter: blur(14px) saturate(1.8); }
+.v2-tabs:has(.v2-glass.ready)::before { backdrop-filter: none; }
+.v2-tabs::after, .v2-tabs-selected::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: linear-gradient(160deg, var(--glass-rim), var(--glass-rim-far) 38%, var(--glass-rim-far) 62%, var(--glass-rim)); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
+.v2-glass { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; visibility: hidden; }
+.v2-glass.ready { visibility: visible; }
+.v2-glass-defs { position: absolute; }
+/* Safari only bends a filtered element that has its own layer, and measures it by its contents unless they are contained. */
+.v2-glass-lens { position: absolute; will-change: transform; }
+.v2-glass-clip { position: absolute; inset: 0; contain: strict; background: var(--canvas); }
+.v2-glass-page { position: absolute; top: 0; left: 0; display: flow-root; color: var(--text); }
+.v2-glass-page *, .v2-glass-page *::before, .v2-glass-page *::after { animation: none !important; transition: none !important; }
+.v2-tabs-row { position: relative; height: 100%; display: flex; }
+.v2-tabs-row.selecting:not(:has(:focus-visible)) { --from: calc(var(--position) * 25%); mask: linear-gradient(to right, #000 var(--from), transparent var(--from) calc(var(--from) + 25%), #000 calc(var(--from) + 25%)); }
+.v2-tab { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 999px; color: var(--text); font-size: 11px; font-weight: 600; -webkit-user-drag: none; }
 .v2-tab:hover { text-decoration: none; }
-.v2-tab.active { color: var(--accent-ink); font-weight: 700; }
-@media (prefers-reduced-motion: reduce) { .v2-tabs-selected { transition: none; } }
-@media (prefers-reduced-transparency: reduce) { .v2-tabs { background: var(--surface); backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--line), var(--glass-shadow); } }
+/* The highlight carries its own tinted copy of the tabs, so a tab takes the accent color exactly where the highlight covers it. */
+.v2-tabs-selected { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 999px; overflow: hidden; background: var(--glass-selected); translate: calc(var(--position) * 100%); transition: scale .3s cubic-bezier(.3, 1.5, .5, 1), background .2s, box-shadow .2s; pointer-events: none; }
+.v2-tabs-selected::after { opacity: 0; transition: opacity .2s; }
+.v2-tabs-tinted { display: flex; width: 400%; height: 100%; transform: translateX(calc(var(--position) * -25%)); }
+.v2-tabs-tinted .v2-tab { color: var(--accent-ink); font-weight: 700; }
+.v2-tabs.held .v2-tabs-selected { scale: 1.16 1.2; background: color-mix(in srgb, var(--glass-selected) 45%, transparent); box-shadow: 0 4px 14px rgba(0,0,0,.16); }
+.v2-tabs.held .v2-tabs-selected::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .v2-tabs, .v2-tabs-selected { transition: none; } .v2-tabs.held .v2-tabs-selected { scale: none; } }
+@media (prefers-reduced-transparency: reduce) { .v2-tabs::before { background: var(--surface); backdrop-filter: none; } }
 
 main { padding-bottom: calc(var(--tabbar) + 32px); }
 .v2-footer { padding: 18px 20px calc(var(--tabbar) + 18px); border-top: 1px solid var(--line); max-width: 1240px; }
