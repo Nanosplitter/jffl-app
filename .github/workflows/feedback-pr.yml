@@ -1,0 +1,97 @@
+name: Feedback PR
+
+# A push to feedback/<issue>-<name> opens a pull request with before and after
+# screenshots in its Artifacts tab. Approving it publishes it (feedback-merge.yml).
+on:
+  push:
+    branches: ['feedback/**']
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  propose:
+    name: Test, compare, and open the PR
+    # Deleting the branch after a merge is also a push.
+    if: ${{ !github.event.deleted }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Keep feedback changes out of deploy and access settings
+        run: |
+          blocked=$(git diff --name-only origin/main...HEAD | grep -E '^(\.github/|firestore\.rules$|firebase\.json$)' || true)
+          if [ -n "$blocked" ]; then
+            echo "::error::A feedback change cannot edit these files: $blocked"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run test:competitions
+
+      - name: Build before and after
+        env:
+          PRODUCTION_ENV: ${{ secrets.PRODUCTION_ENV }}
+        run: |
+          printf '%s\n' "$PRODUCTION_ENV" \
+            | grep -Ev '^(VITE_APPCHECK_DEBUG_TOKEN|VITE_ASK_MOCK|VITE_USE_EMULATORS)=' \
+            > .env.production.local
+          npx tsc -b
+          npx vite build --outDir "$RUNNER_TEMP/after"
+          before="$RUNNER_TEMP/main"
+          git worktree add --detach "$before" "$(git merge-base origin/main HEAD)"
+          cp .env.production.local "$before/"
+          cd "$before"
+          npm ci
+          npx vite build --outDir "$RUNNER_TEMP/before"
+
+      - name: Take the screenshots
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/browser" playwright@1.56.1
+          "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
+          npx vite preview --outDir "$RUNNER_TEMP/before" --port 4801 --strictPort &
+          npx vite preview --outDir "$RUNNER_TEMP/after" --port 4802 --strictPort &
+          for port in 4801 4802; do curl --retry 20 --retry-connrefused --retry-delay 1 -sf -o /dev/null "http://localhost:$port/"; done
+          git log --reverse --format=%B origin/main..HEAD > "$RUNNER_TEMP/commits.txt"
+          NODE_PATH="$RUNNER_TEMP/browser/node_modules" node scripts/feedback-shots.cjs \
+            "$RUNNER_TEMP/commits.txt" http://localhost:4801 http://localhost:4802 "$RUNNER_TEMP/shots"
+
+      - name: Open the pull request
+        id: pr
+        run: |
+          number=$(gh pr list --head "$GITHUB_REF_NAME" --state open --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            first=$(git rev-list --reverse origin/main..HEAD | head -n 1)
+            git log -1 --format=%b "$first" | grep -v '^Shot:' > "$RUNNER_TEMP/body.md" || true
+            gh pr create --base main --head "$GITHUB_REF_NAME" \
+              --title "$(git log -1 --format=%s "$first")" --body-file "$RUNNER_TEMP/body.md" \
+              --assignee Nanosplitter --reviewer Nanosplitter
+            number=$(gh pr list --head "$GITHUB_REF_NAME" --state open --json number --jq '.[0].number')
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Add the screenshots to the Artifacts tab
+        env:
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          gh extension install github/gh-pr-artifact --pin v0.5.1
+          cd "$RUNNER_TEMP/shots"
+          shopt -s nullglob
+          attach=()
+          for file in *.png; do attach+=(--attach "$file"); done
+          gh pr-artifact publish "$NUMBER" --repo "$GITHUB_REPOSITORY" --name before-and-after --body-file report.md "${attach[@]}"

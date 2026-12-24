@@ -1,0 +1,42 @@
+name: Publish approved feedback
+
+on:
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  merge:
+    name: Merge and deploy
+    if: >-
+      github.event.review.state == 'approved' &&
+      github.event.review.user.login == 'Nanosplitter' &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      startsWith(github.event.pull_request.head.ref, 'feedback/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      NUMBER: ${{ github.event.pull_request.number }}
+      BRANCH: ${{ github.event.pull_request.head.ref }}
+      # Only the commit that was approved is merged. A later push needs a new approval.
+      APPROVED: ${{ github.event.review.commit_id }}
+    steps:
+      - name: Merge
+        run: |
+          if ! gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/merge" -f merge_method=rebase -f sha="$APPROVED"; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" -f body="This was approved but could not be merged, so nothing was published. It needs an update from main or a new approval." > /dev/null
+            exit 1
+          fi
+
+      # A merge made by a workflow does not start other workflows, so the deploy is started here.
+      - name: Deploy
+        run: gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/dispatches" -f ref=main -f 'inputs[target]=changed'
+
+      - name: Delete the branch
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$BRANCH" || true
