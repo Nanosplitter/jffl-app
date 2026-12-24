@@ -19,7 +19,7 @@ jobs:
     name: Test, compare, and open the PR
     # Deleting the branch after a merge is also a push.
     if: ${{ !github.event.deleted }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
       GH_TOKEN: ${{ github.token }}
@@ -62,7 +62,7 @@ jobs:
 
       - name: Take the screenshots
         run: |
-          npm install --no-save --prefix "$RUNNER_TEMP/browser" playwright@1.56.1
+          npm install --no-save --prefix "$RUNNER_TEMP/browser" playwright@1.66.1
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
           npx vite preview --outDir "$RUNNER_TEMP/before" --port 4801 --strictPort &
           npx vite preview --outDir "$RUNNER_TEMP/after" --port 4802 --strictPort &
