@@ -8,16 +8,19 @@ body{margin:0;font:12px/20px -apple-system,sans-serif;background:#fff;color:#111
 .fixed #bar{position:fixed;left:50%;margin-left:-150px}.sticky #bar{position:sticky;margin:0 auto}
 
 .strip #strip{position:fixed;left:0;right:0;bottom:0;height:74px;pointer-events:none;z-index:5}.strip #bar{position:absolute;top:2px;left:50%;margin-left:-150px;pointer-events:auto}
+.wide #bar{position:fixed;left:20px;right:20px;width:auto}
+.dock #strip{position:fixed;left:0;right:0;bottom:0;padding:0 20px;pointer-events:none;z-index:5}.dock #bar{width:auto;pointer-events:auto}
 .probe{position:absolute;top:0;left:0;width:0;visibility:hidden}
 </style><body><script>
 const v=(new URLSearchParams(location.search).get('v')||'A').toUpperCase();
-const [kind,bottom]={A:['fixed',12],B:['fixed',-40],C:['sticky',12],D:['sticky',-40],E:['strip',0],F:['strip',0],G:['fixed',12],H:['fixed',12]}[v];
+const [kind,bottom]={A:['fixed',12],B:['fixed',-40],C:['sticky',12],D:['sticky',-40],E:['strip',0],F:['strip',0],G:['fixed',12],H:['fixed',12],I:['wide',4],J:['dock',4],K:['dock',12],L:['dock',4]}[v];
 const wrap=document.createElement('div');wrap.className=kind;
 const long=document.createElement('div');long.className='long';wrap.append(long);
 for(let y=0;y<6000;y+=20){const i=document.createElement('i');i.style.top=y+'px';i.textContent=y;long.append(i)}
 const outs=[];for(let y=100;y<5900;y+=300){const o=document.createElement('div');o.className='out';o.style.top=y+'px';long.append(o);outs.push(o)}
 const bar=document.createElement('div');bar.id='bar';
-if(kind==='strip'){const st=document.createElement('div');st.id='strip';if(v==='F')st.style.background='rgba(255,255,255,.96)';st.append(bar);wrap.append(st)}else{bar.style.bottom=bottom+'px';wrap.append(bar)}
+if(kind==='strip'){const st=document.createElement('div');st.id='strip';if(v==='F')st.style.background='rgba(255,255,255,.96)';st.append(bar);wrap.append(st)}else if(kind==='dock'){const st=document.createElement('div');st.id='strip';st.style.paddingBottom=bottom+'px';st.append(bar);wrap.append(st);if(v==='L')bar.style.background='none'}
+else{bar.style.bottom=bottom+'px';wrap.append(bar)}
 if(v==='G')bar.style.touchAction='none';
 document.body.append(wrap);
 const probe=css=>{const p=document.createElement('div');p.className='probe';p.style.cssText=css;document.body.append(p);return p};
