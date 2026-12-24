@@ -113,6 +113,42 @@ jobs:
             fi
           done
 
+      - name: Link it from the description
+        if: always() && steps.pr.outputs.number != '' && (steps.publish.outputs.url != '' || steps.pr.outputs.action == 'delete')
+        env:
+          NUMBER: ${{ steps.pr.outputs.number }}
+          URL: ${{ steps.publish.outputs.url }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.body // ""' > before.md
+          sed '/^<!-- preview -->/,/^<!-- end preview -->/d' before.md > rest.md
+          if [ -n "$URL" ]; then { printf '<!-- preview -->\n**[Open the preview site](%s)**\n<!-- end preview -->\n' "$URL"; cat rest.md; } > after.md; else cp rest.md after.md; fi
+          if ! cmp -s before.md after.md; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" -F body=@after.md > /dev/null; fi
+
+  jai:
+    name: Let JAI work on the open previews
+    needs: preview
+    if: always() && needs.preview.result != 'skipped'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    # Two pull requests must not write the list at the same moment. A waiting run may be dropped
+    # for a newer one, which is fine because each run writes the whole list.
+    concurrency:
+      group: preview-jai-domains
+      cancel-in-progress: false
+    steps:
+      - name: Write the client config
+        env:
+          PRODUCTION_ENV: ${{ secrets.PRODUCTION_ENV }}
+        run: |
+          printf '%s\n' "$PRODUCTION_ENV" \
+            | grep -Ev '^(VITE_APPCHECK_DEBUG_TOKEN|VITE_ASK_MOCK|VITE_USE_EMULATORS)=' \
+            > .env.production.local
+
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+
       # JAI only answers on the domains of its reCAPTCHA key. The list is rebuilt from the
       # previews that exist, so it stays right even if an earlier run stopped halfway.
       - name: Let JAI work on the open previews
@@ -131,14 +167,3 @@ jobs:
           if [ "$(jq -cS '.webSettings.allowedDomains | sort' key.json)" = "$(jq -cS '.webSettings.allowedDomains' wanted.json)" ]; then echo "Already up to date."; exit 0; fi
           call -X PATCH "$api?updateMask=webSettings" -d @wanted.json > updated.json || { jq -r '.error.message' updated.json; exit 1; }
           jq -c '.webSettings.allowedDomains' updated.json
-
-      - name: Link it from the description
-        if: always() && steps.pr.outputs.number != '' && (steps.publish.outputs.url != '' || steps.pr.outputs.action == 'delete')
-        env:
-          NUMBER: ${{ steps.pr.outputs.number }}
-          URL: ${{ steps.publish.outputs.url }}
-        run: |
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.body // ""' > before.md
-          sed '/^<!-- preview -->/,/^<!-- end preview -->/d' before.md > rest.md
-          if [ -n "$URL" ]; then { printf '<!-- preview -->\n**[Open the preview site](%s)**\n<!-- end preview -->\n' "$URL"; cat rest.md; } > after.md; else cp rest.md after.md; fi
-          if ! cmp -s before.md after.md; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" -F body=@after.md > /dev/null; fi
