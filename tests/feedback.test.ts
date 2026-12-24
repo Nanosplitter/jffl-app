@@ -87,6 +87,8 @@ test('reads the pages to screenshot from commit messages', () => {
     { path: '/tables', steps: [] },
     { path: '/cups/jffl', steps: [{ action: 'click', selector: 'text=Final' }] },
   ]);
+  assert.deepEqual(parseShots('Shot: / | mark a[href="/"] -> Now blue')[0].steps, [{ action: 'mark', selector: 'a[href="/"]', caption: 'Now blue' }]);
+  assert.throws(() => parseShots('Shot: / | mark a'));
   assert.deepEqual(parseShots('Fix it'), [{ path: '/', steps: [] }]);
   assert.throws(() => parseShots('Shot: / | hover a'));
 });

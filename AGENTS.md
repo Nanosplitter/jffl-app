@@ -141,6 +141,11 @@ feedback bot. This repository is public, so ignore any other issue unless the ow
   Say what changed for a visitor, add `Closes #<issue>`, and end with one `Shot:` line per page to
   compare, such as `Shot: /tables` or `Shot: /cups/jffl | click text=Final | show .v2-cup-legs`.
   A push without a `Shot:` line compares the home page.
+- Every visible change needs a `mark` step so the owner never has to hunt for it, such as
+  `Shot: /tables | mark .v2-table th:first-child -> The rank column is wider`. The caption says what is
+  different, in plain words. The screenshots box and number that spot in both pictures. Without a mark,
+  every area that changed is boxed, with no caption.
+- Any other pull request with a visible change also needs `Shot:` lines with marks, in its description.
 - `feedback-pr.yml` runs the tests, opens the pull request, and puts before and after screenshots in
   its Artifacts tab. Do not open the pull request by hand: the owner cannot approve one opened
   from their own account.

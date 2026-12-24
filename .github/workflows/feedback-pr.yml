@@ -1,10 +1,14 @@
-name: Feedback PR
+name: PR screenshots
 
 # A push to feedback/<issue>-<name> opens a pull request with before and after
 # screenshots in its Artifacts tab. Approving it publishes it (feedback-merge.yml).
+# Any other pull request gets the same screenshots when its description has a "Shot:" line.
 on:
   push:
     branches: ['feedback/**']
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize, edited]
 
 permissions:
   contents: write
@@ -16,9 +20,14 @@ concurrency:
 
 jobs:
   propose:
-    name: Test, compare, and open the PR
+    name: Test and compare
     # Deleting the branch after a merge is also a push.
-    if: ${{ !github.event.deleted }}
+    if: >-
+      (github.event_name == 'push' && !github.event.deleted) ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      !startsWith(github.event.pull_request.head.ref, 'feedback/') &&
+      contains(github.event.pull_request.body, 'Shot:'))
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     env:
@@ -27,8 +36,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Keep feedback changes out of deploy and access settings
+        if: github.event_name == 'push'
         run: |
           blocked=$(git diff --name-only origin/main...HEAD | grep -E '^(\.github/|firestore\.rules$|firebase\.json$)' || true)
           if [ -n "$blocked" ]; then
@@ -61,18 +72,22 @@ jobs:
           npx vite build --outDir "$RUNNER_TEMP/before"
 
       - name: Take the screenshots
+        env:
+          DESCRIPTION: ${{ github.event.pull_request.body }}
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/browser" playwright@1.66.1
           "$RUNNER_TEMP/browser/node_modules/.bin/playwright" install --with-deps chromium
           npx vite preview --outDir "$RUNNER_TEMP/before" --port 4801 --strictPort &
           npx vite preview --outDir "$RUNNER_TEMP/after" --port 4802 --strictPort &
           for port in 4801 4802; do curl --retry 20 --retry-connrefused --retry-delay 1 -sf -o /dev/null "http://localhost:$port/"; done
-          git log --reverse --format=%B origin/main..HEAD > "$RUNNER_TEMP/commits.txt"
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then printf '%s\n' "$DESCRIPTION" > "$RUNNER_TEMP/shots.txt"
+          else git log --reverse --format=%B origin/main..HEAD > "$RUNNER_TEMP/shots.txt"; fi
           NODE_PATH="$RUNNER_TEMP/browser/node_modules" node scripts/feedback-shots.cjs \
-            "$RUNNER_TEMP/commits.txt" http://localhost:4801 http://localhost:4802 "$RUNNER_TEMP/shots"
+            "$RUNNER_TEMP/shots.txt" http://localhost:4801 http://localhost:4802 "$RUNNER_TEMP/shots"
 
       - name: Open the pull request
         id: pr
+        if: github.event_name == 'push'
         run: |
           number=$(gh pr list --head "$GITHUB_REF_NAME" --state open --json number --jq '.[0].number // empty')
           if [ -z "$number" ]; then
@@ -87,7 +102,7 @@ jobs:
 
       - name: Add the screenshots to the Artifacts tab
         env:
-          NUMBER: ${{ steps.pr.outputs.number }}
+          NUMBER: ${{ steps.pr.outputs.number || github.event.pull_request.number }}
         run: |
           gh extension install github/gh-pr-artifact --pin v0.5.1
           cd "$RUNNER_TEMP/shots"
