@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Bar position test</title>
+<style>
+body{margin:0;font:12px/20px -apple-system,sans-serif;background:#fff;color:#111}
+.long{position:relative;height:6000px;background:repeating-linear-gradient(#0000 0 19px,#d5dbe2 19px 20px)}
+.long i{position:absolute;left:4px;font-style:normal;color:#678}
+.out{position:absolute;left:56px;right:8px;background:#fffbe0;border:1px solid #dc9;padding:2px 6px;font:11px/14px ui-monospace,monospace;white-space:pre-wrap}
+#bar{box-sizing:border-box;width:300px;height:60px;border-radius:30px;border:1px solid #000;background:rgba(255,60,60,.4);font:600 13px/58px sans-serif;text-align:center;z-index:5;cursor:pointer}
+.fixed #bar{position:fixed;left:50%;margin-left:-150px}.sticky #bar{position:sticky;margin:0 auto}
+
+.strip #strip{position:fixed;left:0;right:0;bottom:0;height:74px;pointer-events:none;z-index:5}.strip #bar{position:absolute;top:2px;left:50%;margin-left:-150px;pointer-events:auto}
+.probe{position:absolute;top:0;left:0;width:0;visibility:hidden}
+</style><body><script>
+const v=(new URLSearchParams(location.search).get('v')||'A').toUpperCase();
+const [kind,bottom]={A:['fixed',12],B:['fixed',-40],C:['sticky',12],D:['sticky',-40],E:['strip',0],F:['strip',0],G:['fixed',12],H:['fixed',12]}[v];
+const wrap=document.createElement('div');wrap.className=kind;
+const long=document.createElement('div');long.className='long';wrap.append(long);
+for(let y=0;y<6000;y+=20){const i=document.createElement('i');i.style.top=y+'px';i.textContent=y;long.append(i)}
+const outs=[];for(let y=100;y<5900;y+=300){const o=document.createElement('div');o.className='out';o.style.top=y+'px';long.append(o);outs.push(o)}
+const bar=document.createElement('div');bar.id='bar';
+if(kind==='strip'){const st=document.createElement('div');st.id='strip';if(v==='F')st.style.background='rgba(255,255,255,.96)';st.append(bar);wrap.append(st)}else{bar.style.bottom=bottom+'px';wrap.append(bar)}
+if(v==='G')bar.style.touchAction='none';
+document.body.append(wrap);
+const probe=css=>{const p=document.createElement('div');p.className='probe';p.style.cssText=css;document.body.append(p);return p};
+const vh=['svh','dvh','lvh'].map(u=>[u,probe(`height:100${u}`)]);
+const env=['top','right','bottom','left'].map(s=>[s,probe(`padding-top:env(safe-area-inset-${s},0px)`)]);
+let clicks=[];const r=n=>Math.round(n*10)/10;
+function read(){const b=bar.getBoundingClientRect(),d=document.documentElement;return{d:new URLSearchParams(location.search).get('d')||'duo',v,inner:[innerWidth,innerHeight],screen:[screen.width,screen.height],vv:[r(visualViewport.height),r(visualViewport.offsetTop)],clientH:d.clientHeight,
+ ...Object.fromEntries(vh.map(([u,p])=>[u,r(p.getBoundingClientRect().height)])),env:env.map(([,p])=>r(parseFloat(getComputedStyle(p).paddingTop))),dpr:devicePixelRatio,scrollY:r(scrollY),bar:[r(b.top),r(b.bottom)],clicks:clicks.length,last:clicks.at(-1)||null}}
+const send=(k,x)=>fetch('/log',{method:'POST',body:JSON.stringify({k,...x})}).catch(()=>{});
+let prev='',lo=1e9,hi=-1e9;
+function tick(){const x=read();lo=Math.min(lo,x.bar[1]);hi=Math.max(hi,x.bar[1]);
+ const t=`${v} ${kind} bottom:${bottom}px  scrollY ${x.scrollY}\ninner ${x.inner.join('x')}  screen ${x.screen.join('x')}\nvisualViewport.h ${x.vv[0]}  clientHeight ${x.clientH}\nsvh ${x.svh}  dvh ${x.dvh}  lvh ${x.lvh}\nenv t/r/b/l ${x.env.join(' / ')}\nbar top ${x.bar[0]} bottom ${x.bar[1]}  clicks ${x.clicks}`;
+ if(t!==prev){prev=t;outs.forEach(o=>o.textContent=t);clearTimeout(tick.t);tick.t=setTimeout(()=>{send('settled',{...read(),barBottomRange:[lo,hi]});lo=1e9;hi=-1e9},400)}
+ requestAnimationFrame(tick)}
+bar.addEventListener('click',e=>{clicks.push([r(e.clientX),r(e.clientY)]);bar.style.background='rgba(0,170,80,.5)';send('click',{at:clicks.at(-1),innerHeight})});
+document.addEventListener('click',e=>{if(!bar.contains(e.target))send('miss',{at:[r(e.clientX),r(e.clientY)],innerHeight})});
+const label=document.createElement('div');label.textContent=`${v} ${kind} bottom ${bottom}px`;if(v==='H')label.style.willChange='transform';bar.append(label);tick();
+</script>
