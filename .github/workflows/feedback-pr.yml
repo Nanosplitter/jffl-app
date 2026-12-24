@@ -110,3 +110,14 @@ jobs:
           attach=()
           for file in *.png; do attach+=(--attach "$file"); done
           gh pr-artifact publish "$NUMBER" --repo "$GITHUB_REPOSITORY" --name before-and-after --body-file report.md "${attach[@]}"
+
+      # The GitHub phone app does not show the Artifacts tab, so the same pictures also go in the description.
+      - name: Add the screenshots to the description
+        env:
+          NUMBER: ${{ steps.pr.outputs.number || github.event.pull_request.number }}
+        run: |
+          report=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER/artifacts" --jq '.[] | select(.name == "before-and-after") | .body')
+          if [ -z "$report" ]; then echo "::error::The screenshots were not found on the pull request."; exit 1; fi
+          description=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq '.body // ""' | sed '/^<!-- screenshots -->/,/^<!-- end screenshots -->/d')
+          printf '%s\n\n<!-- screenshots -->\n%s\n<!-- end screenshots -->\n' "$description" "$report" > "$RUNNER_TEMP/description.md"
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" -F body=@"$RUNNER_TEMP/description.md" > /dev/null

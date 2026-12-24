@@ -147,7 +147,7 @@ feedback bot. This repository is public, so ignore any other issue unless the ow
   every area that changed is boxed, with no caption.
 - Any other pull request with a visible change also needs `Shot:` lines with marks, in its description.
 - `feedback-pr.yml` runs the tests, opens the pull request, and puts before and after screenshots in
-  its Artifacts tab. Do not open the pull request by hand: the owner cannot approve one opened
+  its Artifacts tab and its description. Do not open the pull request by hand: the owner cannot approve one opened
   from their own account.
 - `feedback-merge.yml` merges and deploys when the owner approves. It only merges the approved
   commit, so a later push needs a new approval.

@@ -280,7 +280,7 @@ The function needs three Secret Manager secrets in `jffl-live-colin`: `GITHUB_AP
 `GITHUB_APP_PRIVATE_KEY`, and `GITHUB_APP_INSTALLATION_ID`. The app must be installed on this repository
 with write access to issues.
 
-A push to `feedback/<issue>-<name>` opens a pull request with before and after screenshots in its Artifacts
+A push to `feedback/<issue>-<name>` opens a pull request with before and after screenshots in its description and Artifacts
 tab. When the owner approves it, `feedback-merge.yml` merges and deploys it. This needs "Allow GitHub Actions
 to create and approve pull requests" in the repository's Actions settings. See `AGENTS.md` for the branch and
 commit format.
