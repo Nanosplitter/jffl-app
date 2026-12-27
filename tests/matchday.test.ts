@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { historicalStarters } from '../src/lineups.ts';
-import { benchPoints, compareKickoffWindows, kickoffWindow, matchdayMatches, matchFacts, matchNotes, matchTotal, playerBoard, pointSpan, pointsStillOut, priorLegOffset } from '../src/matchday.ts';
+import { benchPoints, compareKickoffWindows, kickoffWindow, matchChance, matchdayMatches, matchFacts, matchNotes, matchTotal, playerBoard, pointSpan, pointsStillOut, priorLegOffset } from '../src/matchday.ts';
 import type { LeagueSummary, RosteredPlayer } from '../src/types.ts';
 
 const player = (partial: Partial<RosteredPlayer> & Pick<RosteredPlayer, 'id' | 'name'>): RosteredPlayer => ({
@@ -197,4 +197,31 @@ test('a skill player still to play does not show a negative finish', () => {
 test('bench points ignore a player who has not scored', () => {
   assert.equal(benchPoints([player({ id: '1', name: 'A', group: 'bench', slot: 'BE', weekPoints: null }), player({ id: '2', name: 'B', group: 'bench', slot: 'BE', weekPoints: 0 })], '16'), 0);
   assert.equal(benchPoints([player({ id: '1', name: 'A', group: 'bench', slot: 'BE', weekPoints: null })], '16'), null);
+});
+
+test('the win chance follows what is left to play, not just the projections', () => {
+  const sides = {
+    week: 6,
+    left: { slug: 'premier' as const, teamId: '16', projected: 90, offset: 0 },
+    right: { slug: 'championship' as const, teamId: '34', projected: 84, offset: 0 },
+  };
+  const rosters = (proTeam: string, kickoff: string) => ({
+    premier: [player({ id: '1', name: 'A', proTeam, kickoff }), player({ id: '3', name: 'Bench', group: 'bench' as const, proTeam: 'BUF', kickoff: '2026-10-20T00:15:00Z' })],
+    championship: [player({ id: '2', name: 'B', teamId: '34', proTeam, kickoff })],
+  });
+  const early = matchChance(sides, rosters('BUF', '2026-10-20T00:15:00Z'), games, now);
+  const done = matchChance(sides, rosters('PHI', '2026-10-18T17:00:00Z'), games, now);
+  assert.ok(early && early.left > 50 && early.left < 99);
+  assert.equal(early.left + early.right, 100);
+  assert.deepEqual(done, { left: 100, right: 0 });
+  assert.deepEqual(matchChance({ ...sides, right: { ...sides.right, projected: 90 } }, rosters('PHI', '2026-10-18T17:00:00Z'), games, now), { left: 50, right: 50 });
+});
+
+test('the win chance waits for both rosters and skips a bye', () => {
+  const left = { slug: 'premier' as const, teamId: '16', projected: 90, offset: 0 };
+  const right = { slug: 'championship' as const, teamId: '34', projected: 84, offset: 0 };
+  const premier = [player({ id: '1', name: 'A' })];
+  assert.equal(matchChance({ week: 6, left, right }, { premier }, games, now), null);
+  assert.equal(matchChance({ week: 6, left, right }, { premier, championship: null }, games, now), null);
+  assert.equal(matchChance({ week: 6, left, right: null }, { premier }, games, now), null);
 });

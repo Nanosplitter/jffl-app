@@ -1,8 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { Trophy } from 'lucide-react';
 import { useLive, useRosters, useSummaries } from '../data';
-import { liveMatchChance, toOddsStarter } from '../liveOdds';
-import { projectedWinChance } from '../projections';
+import { matchChance } from '../matchday';
 import { usePageLabel } from '../BackLink';
 import { LEAGUES, type LeagueSlug, type LeagueSummary, type LiveGame, type RosteredPlayer, type Team } from '../types';
 import { useFollowed } from '../account';
@@ -35,7 +34,7 @@ function SeedRow({ slug, teams, seeds, score, won, lost, chance }: { slug: Leagu
 function GameCard({ slug, teams, game, week, roster, games }: { slug: LeagueSlug; teams: Team[]; game: PlayoffGame; week: number; roster: RosteredPlayer[] | null; games: Record<string, LiveGame> | null }) {
   const settled = game.a.length === 1 && game.b.length === 1;
   const leading = game.aScore != null && game.bScore != null && game.aScore !== game.bScore ? (game.aScore > game.bScore ? 'a' : 'b') : null;
-  const chance = settled ? gameChance(game, week, roster, games) : null;
+  const chance = settled ? gameChance(slug, game, week, roster, games) : null;
   const body = <>
     <SeedRow slug={slug} teams={teams} seeds={game.a} score={game.aScore} won={leading === 'a'} lost={leading === 'b'} chance={chance?.left} />
     <SeedRow slug={slug} teams={teams} seeds={game.b} score={game.bScore} won={leading === 'b'} lost={leading === 'a'} chance={chance?.right} />
@@ -46,21 +45,14 @@ function GameCard({ slug, teams, game, week, roster, games }: { slug: LeagueSlug
     : <div className="v2-card v2-po-game">{body}</div>;
 }
 
-/** Live win chance for a game being played, or the projected chance for one still to start. Finished games show none. */
-function gameChance(game: PlayoffGame, week: number, roster: RosteredPlayer[] | null, games: Record<string, LiveGame> | null) {
+/** Win chance for a game being played or still to start. Finished games show none. */
+function gameChance(slug: LeagueSlug, game: PlayoffGame, week: number, roster: RosteredPlayer[] | null, games: Record<string, LiveGame> | null) {
   if (game.status === 'final' || game.status == null) return null;
-  if (game.status === 'live' && roster) {
-    const starters = (teamId: string) => roster.filter(player => player.teamId === teamId && player.group === 'starter').map(player => toOddsStarter(player, week));
-    const live = liveMatchChance({
-      left: { projected: game.aProjected, starters: starters(game.a[0].teamId), week },
-      right: { projected: game.bProjected, starters: starters(game.b[0].teamId), week },
-      games,
-    });
-    if (live === 'level') return { left: 50, right: 50 };
-    if (live) return live;
-  }
-  const projected = projectedWinChance(game.bProjected, game.aProjected);
-  return projected ? { left: projected.away, right: projected.home } : null;
+  return matchChance({
+    week,
+    left: { slug, teamId: game.a[0].teamId, projected: game.aProjected, offset: 0 },
+    right: { slug, teamId: game.b[0].teamId, projected: game.bProjected, offset: 0 },
+  }, { [slug]: roster }, games, Date.now());
 }
 
 export function PlayoffsPage() {

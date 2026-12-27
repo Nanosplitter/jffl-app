@@ -2,7 +2,7 @@ import { byeWeek } from './byeWeeks.ts';
 import { currentCupMatchesForTeam, scoreFor, type SummaryMap } from './competitions.ts';
 import { kickoffLabel } from './kickoff.ts';
 import { lineupWouldWin, type LineupCandidate } from './lineups.ts';
-import { gameProgress, rangeStillLeft, toOddsStarter } from './liveOdds.ts';
+import { gameProgress, liveMatchChance, rangeStillLeft, toOddsStarter } from './liveOdds.ts';
 import { playerSpread } from './cupOdds.ts';
 import { managerFor, type ManagerReference } from './reference.ts';
 import type { LeagueSlug, LiveGame, RosteredPlayer } from './types.ts';
@@ -170,6 +170,27 @@ export function matchdayMatches(data: SummaryMap, slug: LeagueSlug, teamId: stri
     });
   }
   return matches;
+}
+
+/**
+ * The win chance every page shows for a match being played or still to start, so they always agree.
+ * Null until both rosters have loaded, and for a bye. A level match with nobody left to play is 50/50.
+ */
+export function matchChance(
+  match: { week: number; left: Pick<MatchdaySide, 'slug' | 'teamId' | 'projected' | 'offset'>; right: Pick<MatchdaySide, 'slug' | 'teamId' | 'projected' | 'offset'> | null },
+  players: Partial<Record<LeagueSlug, RosteredPlayer[] | null>>,
+  games: Record<string, LiveGame> | null | undefined,
+  now: number,
+): { left: number; right: number } | null {
+  if (!match.right) return null;
+  const chanceSide = (side: typeof match.left) => ({
+    projected: side.projected,
+    offset: side.offset,
+    starters: (players[side.slug] ?? []).filter(player => player.teamId === side.teamId && player.group === 'starter').map(player => toOddsStarter(player, match.week)),
+    week: match.week,
+  });
+  const chance = liveMatchChance({ left: chanceSide(match.left), right: chanceSide(match.right), games, now });
+  return chance === 'level' ? { left: 50, right: 50 } : chance;
 }
 
 function rowDetail(status: BoardStatus, game: LiveGame | undefined, kickoff: string | null | undefined) {
