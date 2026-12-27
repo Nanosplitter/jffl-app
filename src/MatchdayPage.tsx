@@ -14,8 +14,8 @@ import { isFollowedTeam } from './follow';
 import { finalsNote } from './finalsRematch';
 import { useFinishedSeriesGames } from './useSeriesGames';
 import { historicalStarters, rosterForWeek, withWeekRecord } from './lineups';
-import { collapseGaps, forecastEnd, liveMatchChance, openVariance, recordedProjection, scoreChartScale, scoreLine, sideVariance, toOddsStarter, winChanceSeries, withNow } from './liveOdds';
-import { benchRoster, compareKickoffWindows, matchdayMatches, matchFacts, matchTotal, playerBoard, pointSpan, pointsStillOut, windowMarkers, type BoardRow, type MatchdayMatch, type MatchFacts, type PlayerBoard } from './matchday';
+import { collapseGaps, forecastEnd, openVariance, recordedProjection, scoreChartScale, scoreLine, sideVariance, toOddsStarter, winChanceSeries, withNow } from './liveOdds';
+import { benchRoster, compareKickoffWindows, matchChance, matchdayMatches, matchFacts, matchTotal, playerBoard, pointSpan, pointsStillOut, windowMarkers, type BoardRow, type MatchdayMatch, type MatchFacts, type PlayerBoard } from './matchday';
 import { OpponentLabel, PlayerLink, TeamMark } from './PlayerIdentity';
 import { chanceSwing, eventTone, playLabel, importantGames, matchEvents, type ChanceSwing, type ImportantGame } from './matchdayExtras';
 import { ScoreButton } from './ScoreButton';
@@ -59,7 +59,7 @@ function projectedTotal(projected: number | null, offset: number) {
 
 function Scoreboard({ match, chance, leftRank, rightRank, leftRecord, rightRecord, leftLogo, rightLogo, leftOut, rightOut, leftClub, rightClub }: {
   match: MatchdayMatch;
-  chance: { left: number; right: number } | 'level' | null;
+  chance: { left: number; right: number } | null;
   leftRank: number | null;
   rightRank: number | null;
   leftRecord: string | null;
@@ -75,7 +75,6 @@ function Scoreboard({ match, chance, leftRank, rightRank, leftRecord, rightRecor
   const rightTotal = match.right ? matchTotal(match.right.score, match.right.offset) : null;
   const leftProjected = projectedTotal(match.left.projected, match.left.offset);
   const rightProjected = match.right ? projectedTotal(match.right.projected, match.right.offset) : null;
-  const odds = chance === 'level' ? { left: 50, right: 50 } : chance;
   const status = match.status === 'final' ? 'Final' : match.status === 'upcoming' ? 'Upcoming' : 'Live';
   const leading = leftTotal != null && rightTotal != null ? leftTotal > rightTotal ? 'left' : rightTotal > leftTotal ? 'right' : null : null;
   const identity = (name: string, slug: LeagueSlug, rank: number | null, season: string | null, logo: string | null | undefined, align: 'left' | 'right', href: string, club: string | null) => <Link className={`mb-side ${align}`} to={href}>
@@ -91,9 +90,9 @@ function Scoreboard({ match, chance, leftRank, rightRank, leftRecord, rightRecor
       {match.right ? identity(match.right.manager, match.right.slug, rightRank, rightRecord, rightLogo, 'right', `/league/${match.right.slug}/team/${match.right.teamId}`, rightClub ?? null) : <span className="mb-side right v2-muted">Bye</span>}
     </div>
     {match.status !== 'final' && <div className="mb-left"><span>{line(leftOut, leftProjected)}</span>{match.right && <span>{line(rightOut, rightProjected)}</span>}</div>}
-    {odds && <div className="hero-chance">
-      <div className="hero-chance-text"><span className={odds.left >= odds.right ? '' : 'v2-muted'}>{odds.left}%</span><span className="v2-kicker">Win chance</span><span className={odds.right > odds.left ? '' : 'v2-muted'}>{odds.right}%</span></div>
-      <div className="v2-bar" role="img" aria-label={`${match.left.manager} ${odds.left} percent. ${match.right?.manager ?? 'Bye'} ${odds.right} percent.`}><span className={odds.left >= odds.right ? 'lead' : ''} style={{ width: `${odds.left}%` }} /><span className={odds.right > odds.left ? 'lead' : ''} style={{ width: `${odds.right}%` }} /></div>
+    {chance && <div className="hero-chance">
+      <div className="hero-chance-text"><span className={chance.left >= chance.right ? '' : 'v2-muted'}>{chance.left}%</span><span className="v2-kicker">Win chance</span><span className={chance.right > chance.left ? '' : 'v2-muted'}>{chance.right}%</span></div>
+      <div className="v2-bar" role="img" aria-label={`${match.left.manager} ${chance.left} percent. ${match.right?.manager ?? 'Bye'} ${chance.right} percent.`}><span className={chance.left >= chance.right ? 'lead' : ''} style={{ width: `${chance.left}%` }} /><span className={chance.right > chance.left ? 'lead' : ''} style={{ width: `${chance.right}%` }} /></div>
     </div>}
   </article>;
 }
@@ -617,11 +616,7 @@ function MatchSection({ match, players, games, liveSeries, liveEvents, historyLo
   const rightStarters = rightPlayers.filter(player => player.group === 'starter');
   const leftBoard = playerBoard(leftStarters, games, now, match.week);
   const rightBoard = match.right ? playerBoard(rightStarters, games, now, match.week) : null;
-  const chance = match.right ? liveMatchChance({
-    left: { projected: match.left.projected, offset: match.left.offset, starters: leftStarters.map(player => toOddsStarter(player, match.week)), week: match.week },
-    right: { projected: match.right.projected, offset: match.right.offset, starters: rightStarters.map(player => toOddsStarter(player, match.week)), week: match.week },
-    games, now,
-  }) : null;
+  const chance = matchChance(match, players, games, now);
   const seriesLeft = liveSeries(match.left.slug, match.left.teamId);
   const seriesRight = match.right ? liveSeries(match.right.slug, match.right.teamId) : null;
   const facts = matchFacts({
@@ -660,7 +655,7 @@ function MatchSection({ match, players, games, liveSeries, liveEvents, historyLo
       <div className="matchday-side">
         <MirroredStarters left={allRows(leftBoard)} right={rightBoard ? allRows(rightBoard) : null} leftName={match.left.manager} rightName={match.right?.manager ?? 'Bye'} leftScoring={scoring[match.left.slug] ?? []} rightScoring={match.right ? scoring[match.right.slug] ?? [] : []} />
         <MatchInsights facts={facts} swing={swing} leftName={match.left.manager} />
-        <ImportantGamesCard games={important} leftName={match.left.manager} rightName={match.right?.manager ?? ''} now={chance == null ? null : chance === 'level' ? 50 : chance.left} />
+        <ImportantGamesCard games={important} leftName={match.left.manager} rightName={match.right?.manager ?? ''} now={chance?.left ?? null} />
         {facts.bench && <BenchRosters bench={facts.bench} />}
       </div>
     </div>
