@@ -5,7 +5,7 @@ import { requestRefresh } from './nudge';
 import type { Freshness, Team } from './types';
 
 export const points = (value: number | null | undefined) => value == null ? '—' : value.toLocaleString('en-US', { maximumFractionDigits: 2 });
-export const record = (team: Team) => team.wins == null || team.losses == null ? '—' : `${team.wins}–${team.losses}${team.ties ? `–${team.ties}` : ''}`;
+export const record = (team: Pick<Team, 'wins' | 'losses' | 'ties'>) => team.wins == null || team.losses == null ? '—' : `${team.wins}–${team.losses}${team.ties ? `–${team.ties}` : ''}`;
 export const weeklyAverage = (team: Pick<Team, 'pointsFor' | 'wins' | 'losses' | 'ties'> | null) => {
   if (!team || team.pointsFor == null || team.wins == null || team.losses == null || team.ties == null) return null;
   const games = team.wins + team.losses + team.ties;
