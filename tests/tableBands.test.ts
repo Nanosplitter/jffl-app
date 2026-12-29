@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { allPlayRecords, bandFor, bandLabel, combinedTable, trophyPath } from '../src/v2/tableBands.ts';
+import { allPlayRecords, bandFor, bandLabel, combinedTable, nextSort, sortTable, STANDINGS_SORT, trophyPath } from '../src/v2/tableBands.ts';
 
 test('bands follow the promotion and drop lines', () => {
   assert.equal(bandFor('premier', 1), 'stay');
@@ -52,4 +52,29 @@ test('all-play compares every team with every other team across the leagues', ()
 test('all-play waits for all three leagues', () => {
   const { premier, championship } = allPlayBoard();
   assert.equal(allPlayRecords({ premier, championship } as never).size, 0);
+});
+
+test('tables start in standings order and sort both ways', () => {
+  const rows = [
+    { manager: 'Reggie', points: 1375, allPlay: { wins: 247, losses: 152, ties: 7 } },
+    { manager: 'brandi', points: null, allPlay: { wins: 268, losses: 133, ties: 5 } },
+    { manager: 'Colin', points: 1458, allPlay: { wins: 283, losses: 120, ties: 3 } },
+    { manager: 'Amy', points: 1375, allPlay: undefined },
+  ];
+  const order = (key: Parameters<typeof nextSort>[1], descending: boolean) => sortTable(rows, { key, descending }).map(row => row.manager).join(' ');
+  assert.equal(sortTable(rows, STANDINGS_SORT).map(row => row.manager).join(' '), 'Reggie brandi Colin Amy');
+  assert.equal(order('record', false), 'Amy Colin brandi Reggie');
+  assert.equal(order('rank', false), 'Reggie brandi Colin Amy');
+  assert.equal(order('team', false), 'Amy brandi Colin Reggie');
+  assert.equal(order('allPlay', true), 'Colin brandi Reggie Amy');
+  assert.equal(order('allPlay', false), 'Reggie brandi Colin Amy');
+  // Equal points keep standings order, and a missing total stays last.
+  assert.equal(order('points', true), 'Colin Reggie Amy brandi');
+  assert.equal(order('points', false), 'Reggie Amy Colin brandi');
+});
+
+test('tapping a header flips it, and a new column starts best first', () => {
+  assert.deepEqual(nextSort(STANDINGS_SORT, 'record'), { key: 'record', descending: false });
+  assert.deepEqual(nextSort(STANDINGS_SORT, 'points'), { key: 'points', descending: true });
+  assert.deepEqual(nextSort(STANDINGS_SORT, 'team'), { key: 'team', descending: false });
 });
