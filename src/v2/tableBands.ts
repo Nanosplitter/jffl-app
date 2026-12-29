@@ -1,5 +1,5 @@
 import { buildCup, DEMOTION_RANK, PLAYOFF_RANK, PROMOTION_RANK, type SummaryMap } from '../competitions.ts';
-import type { LeagueSlug, LeagueSummary, Team } from '../types.ts';
+import { LEAGUES, type LeagueSlug, type LeagueSummary, type Team } from '../types.ts';
 
 export const REGULAR_SEASON_WEEKS = 14;
 
@@ -73,4 +73,37 @@ export function trophyPath(slug: LeagueSlug, band: Band, inSuperbowl: boolean, i
 export function combinedTable(board: SummaryMap) {
   const rows = (Object.entries(board) as [LeagueSlug, LeagueSummary | undefined][]).flatMap(([slug, data]) => (data?.teams ?? []).map(team => ({ slug, team })));
   return rows.sort((a, b) => (b.team.wins ?? -1) - (a.team.wins ?? -1) || (a.team.losses ?? 99) - (b.team.losses ?? 99) || (b.team.pointsFor ?? 0) - (a.team.pointsFor ?? 0));
+}
+
+export interface AllPlayRecord { wins: number; losses: number; ties: number }
+
+/**
+ * Each team's record if it had played every other team in all three leagues every week, keyed "slug:teamId".
+ * Counts the regular season, like W–L. A week counts once every team has a final score, so nobody is a game ahead.
+ */
+export function allPlayRecords(board: SummaryMap): Map<string, AllPlayRecord> {
+  const records = new Map<string, AllPlayRecord>();
+  const leagues = LEAGUES.map(({ slug }) => board[slug]);
+  if (!leagues.every((data): data is LeagueSummary => !!data)) return records;
+  const teamCount = leagues.reduce((sum, data) => sum + data.teams.length, 0);
+  for (let week = 1; week <= REGULAR_SEASON_WEEKS; week++) {
+    const scores = new Map<string, number>();
+    for (const data of leagues) for (const game of data.weeklyMatchups ?? []) {
+      if (game.week !== week || game.status !== 'final') continue;
+      if (game.homeTeamId && game.homeScore != null) scores.set(`${data.slug}:${game.homeTeamId}`, game.homeScore);
+      if (game.awayTeamId && game.awayScore != null) scores.set(`${data.slug}:${game.awayTeamId}`, game.awayScore);
+    }
+    if (!teamCount || scores.size !== teamCount) continue;
+    for (const [key, score] of scores) {
+      const total = records.get(key) ?? { wins: 0, losses: 0, ties: 0 };
+      for (const [other, otherScore] of scores) {
+        if (other === key) continue;
+        if (score > otherScore) total.wins++;
+        else if (score < otherScore) total.losses++;
+        else total.ties++;
+      }
+      records.set(key, total);
+    }
+  }
+  return records;
 }

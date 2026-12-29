@@ -9,7 +9,7 @@ import { isFollowedTeam } from '../follow';
 import { managerFor } from '../reference';
 import { LEAGUES, type LeagueSlug, type LeagueSummary, type Team } from '../types';
 import { points, record } from '../ui';
-import { bandFor, bandLabel, combinedTable, jfflCupAlive, REGULAR_SEASON_WEEKS, superbowlAlive, tableRank, trophyPath, type Band } from './tableBands';
+import { allPlayRecords, bandFor, bandLabel, combinedTable, jfflCupAlive, REGULAR_SEASON_WEEKS, superbowlAlive, tableRank, trophyPath, type Band } from './tableBands';
 
 type View = LeagueSlug | 'combined';
 const VIEWS: { id: View; label: string }[] = [
@@ -36,8 +36,8 @@ function TeamCell({ slug, team, sub, chip, note }: { slug: LeagueSlug; team: Tea
   </Link>;
 }
 
-function Head() {
-  return <><colgroup><col className="c-rank" /><col className="c-logo" /><col /><col className="c-wl" /><col className="c-pts" /></colgroup><thead><tr><th scope="col" className="c-rank">#</th><th scope="col" colSpan={2}>Team</th><th scope="col" className="c-num">W–L</th><th scope="col" className="c-num">Pts</th></tr></thead></>;
+function Head({ allPlay = false }: { allPlay?: boolean }) {
+  return <><colgroup><col className="c-rank" /><col className="c-logo" /><col /><col className="c-wl" />{allPlay && <col className="c-allplay" />}<col className="c-pts" /></colgroup><thead><tr><th scope="col" className="c-rank">#</th><th scope="col" colSpan={2}>Team</th><th scope="col" className="c-num">W–L</th>{allPlay && <th scope="col" className="c-num c-allplay">All-play</th>}<th scope="col" className="c-num">Pts</th></tr></thead></>;
 }
 
 function LeagueTable({ data, board }: { data: LeagueSummary; board: SummaryMap }) {
@@ -76,14 +76,16 @@ function LeagueTable({ data, board }: { data: LeagueSummary; board: SummaryMap }
 function CombinedTable({ board }: { board: SummaryMap }) {
   const followed = useFollowed();
   const rows = combinedTable(board);
-  return <div className="v2-card v2-table-wrap"><table className="v2-table">
+  const allPlay = allPlayRecords(board);
+  return <div className="v2-card v2-table-wrap"><table className="v2-table combined">
     <caption className="sr-only">All 30 teams as one league</caption>
-    <Head />
+    <Head allPlay />
     <tbody>{rows.map(({ slug, team }, index) => <tr key={`${slug}-${team.id}`} className={isFollowedTeam(followed, slug, team.id) ? 'mine' : undefined}>
       <td className="c-rank">{index + 1}</td>
       <td className="c-logo"><Logo team={team} /></td>
       <td className="c-team"><TeamCell slug={slug} team={team} sub={`${LEAGUE_NAME[slug]} · ${team.name}`} /></td>
       <td className="c-num strong">{record(team)}</td>
+      <td className="c-num c-allplay">{allPlay.has(`${slug}:${team.id}`) ? record(allPlay.get(`${slug}:${team.id}`)!) : '—'}</td>
       <td className="c-num">{points(team.pointsFor == null ? null : Math.round(team.pointsFor))}</td>
     </tr>)}</tbody>
   </table></div>;

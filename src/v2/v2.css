@@ -244,9 +244,18 @@ a.v2-card:hover { text-decoration: none; }
 .v2-table col.c-logo { width: 48px; }
 .v2-table col.c-wl { width: 62px; }
 .v2-table col.c-pts { width: 54px; }
+.v2-table col.c-allplay { width: 96px; }
 .v2-table .c-num { text-align: right; white-space: nowrap; color: var(--muted); }
 .v2-table .c-num.strong { color: var(--text); font-weight: 600; }
 .v2-table .c-team { max-width: 0; }
+@media (max-width: 519px) {
+  /* Four numbers and a manager's name need the logo's room on a phone. */
+  .v2-table.combined .c-logo { width: 0; padding: 0; }
+  .v2-table.combined .c-logo .v2-logo { display: none; }
+  .v2-table.combined col.c-allplay { width: 84px; }
+  .v2-table.combined .c-allplay { padding-left: 2px; }
+  .v2-table.combined td.c-allplay { font-size: 14px; }
+}
 .v2-table tr.down .c-rank { box-shadow: inset 4px 0 0 var(--down); }
 .v2-table tr.up .c-rank { box-shadow: inset 4px 0 0 var(--up); }
 .v2-table tr.mine .c-team .v2-team-manager { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
