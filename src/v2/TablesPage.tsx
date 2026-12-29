@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ChevronRight } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react';
 import { useFollowed } from '../account';
 import { PlayoffBanner } from './PlayoffsPage';
 import { usePageLabel } from '../BackLink';
@@ -9,7 +10,7 @@ import { isFollowedTeam } from '../follow';
 import { managerFor } from '../reference';
 import { LEAGUES, type LeagueSlug, type LeagueSummary, type Team } from '../types';
 import { points, record } from '../ui';
-import { allPlayRecords, bandFor, bandLabel, combinedTable, jfflCupAlive, REGULAR_SEASON_WEEKS, superbowlAlive, tableRank, trophyPath, type Band } from './tableBands';
+import { allPlayRecords, bandFor, bandLabel, combinedTable, jfflCupAlive, nextSort, REGULAR_SEASON_WEEKS, sortTable, STANDINGS_SORT, superbowlAlive, tableRank, trophyPath, type Band, type SortKey, type TableSort } from './tableBands';
 
 type View = LeagueSlug | 'combined';
 const VIEWS: { id: View; label: string }[] = [
@@ -29,32 +30,55 @@ function TeamCell({ slug, team, sub, chip, note }: { slug: LeagueSlug; team: Tea
   const followed = useFollowed();
   const on = isFollowedTeam(followed, slug, team.id);
   return <Link className={`v2-team${on ? ' mine' : ''}`} to={`/league/${slug}/team/${team.id}`}>
-    <span className="v2-team-manager">{managerFor(slug, team.id)?.manager ?? team.name}</span>
+    <span className="v2-team-manager">{managerName(slug, team)}</span>
     <span className="v2-team-club">{sub}</span>
     {note && <span className="v2-team-note">{note}</span>}
     {chip && <span className="v2-chip-row"><span className="v2-chip">{chip}</span></span>}
   </Link>;
 }
 
-function Head({ allPlay = false }: { allPlay?: boolean }) {
-  return <><colgroup><col className="c-rank" /><col className="c-logo" /><col /><col className="c-wl" />{allPlay && <col className="c-allplay" />}<col className="c-pts" /></colgroup><thead><tr><th scope="col" className="c-rank">#</th><th scope="col" colSpan={2}>Team</th><th scope="col" className="c-num">W–L</th>{allPlay && <th scope="col" className="c-num c-allplay">All-play</th>}<th scope="col" className="c-num">Pts</th></tr></thead></>;
+function SortHead({ id, label, className, sort, onSort }: { id: SortKey; label: string; className?: string; sort: TableSort; onSort: (sort: TableSort) => void }) {
+  const active = sort.key === id;
+  const Arrow = sort.descending ? ArrowDown : ArrowUp;
+  return <th scope="col" className={className} aria-sort={active ? (sort.descending ? 'descending' : 'ascending') : undefined}>
+    <button type="button" className="v2-sort" onClick={() => onSort(nextSort(sort, id))}>{label}{active && <Arrow size={11} strokeWidth={3} aria-hidden="true" />}</button>
+  </th>;
 }
+
+function Head({ sort, onSort }: { sort: TableSort; onSort: (sort: TableSort) => void }) {
+  const props = { sort, onSort };
+  return <><colgroup><col className="c-rank" /><col /><col className="c-wl" /><col className="c-allplay" /><col className="c-pts" /></colgroup><thead><tr>
+    <SortHead id="rank" label="#" className="c-rank" {...props} />
+    <SortHead id="team" label="Team" {...props} />
+    <SortHead id="record" label="W–L" className="c-num" {...props} />
+    <SortHead id="allPlay" label="All-play" className="c-num c-allplay" {...props} />
+    <SortHead id="points" label="Pts" className="c-num" {...props} />
+  </tr></thead></>;
+}
+
+const managerName = (slug: LeagueSlug, team: Team) => managerFor(slug, team.id)?.manager ?? team.name;
 
 function LeagueTable({ data, board }: { data: LeagueSummary; board: SummaryMap }) {
   const followed = useFollowed();
+  const [sort, setSort] = useState(STANDINGS_SORT);
   const playoffs = data.week > REGULAR_SEASON_WEEKS;
   const sb = superbowlAlive(data);
   const cup = jfflCupAlive(board);
-  const teams = data.teams.slice().sort((a, b) => (tableRank(a) ?? 99) - (tableRank(b) ?? 99));
+  const standings = data.teams.slice().sort((a, b) => (tableRank(a) ?? 99) - (tableRank(b) ?? 99));
+  // Against all 29 other teams, so a team has the same all-play record here and on the Combined table.
+  const records = allPlayRecords(board);
+  const teams = sortTable(standings.map(team => ({ team, manager: managerName(data.slug, team), points: team.pointsFor, allPlay: records.get(`${data.slug}:${team.id}`) })), sort);
+  // The up, stay and down headings only make sense while the teams are in standings order.
+  const banded = sort.key === 'rank' || sort.key === 'record';
   let last: Band | null = null;
   return <div className="v2-card v2-table-wrap"><table className="v2-table">
     <caption className="sr-only">{data.leagueName} table</caption>
-    <Head />
-    <tbody>{teams.flatMap(team => {
+    <Head sort={sort} onSort={setSort} />
+    <tbody>{teams.flatMap(({ team, allPlay }) => {
       const rank = tableRank(team);
       const band = bandFor(data.slug, rank);
       const rows = [];
-      if (band !== last) {
+      if (banded && band !== last) {
         rows.push(<tr key={`band-${band}`} className={`v2-band ${band}`}><td colSpan={5}>{band === 'up' ? '↑ ' : band === 'down' ? '↓ ' : ''}{bandLabel(data.slug, band)}{!playoffs && <span className="v2-band-note"> if the season ended today</span>}</td></tr>);
         last = band;
       }
@@ -63,9 +87,9 @@ function LeagueTable({ data, board }: { data: LeagueSummary; board: SummaryMap }
       const mine = isFollowedTeam(followed, data.slug, team.id);
       rows.push(<tr key={team.id} className={`${band}${mine ? ' mine' : ''}`}>
         <td className="c-rank">{rank ?? '—'}</td>
-        <td className="c-logo"><Logo team={team} /></td>
-        <td className="c-team"><TeamCell slug={data.slug} team={team} sub={team.name} chip={chip} note={outlook && outlook.label !== '—' ? [outlook.label, outlook.detail].filter(Boolean).join(' · ') : null} /></td>
+        <td className="c-team"><div className="v2-team-line"><Logo team={team} /><TeamCell slug={data.slug} team={team} sub={team.name} chip={chip} note={outlook && outlook.label !== '—' ? [outlook.label, outlook.detail].filter(Boolean).join(' · ') : null} /></div></td>
         <td className="c-num strong">{record(team)}</td>
+        <td className="c-num c-allplay">{allPlay ? record(allPlay) : '—'}</td>
         <td className="c-num">{points(team.pointsFor == null ? null : Math.round(team.pointsFor))}</td>
       </tr>);
       return rows;
@@ -75,17 +99,17 @@ function LeagueTable({ data, board }: { data: LeagueSummary; board: SummaryMap }
 
 function CombinedTable({ board }: { board: SummaryMap }) {
   const followed = useFollowed();
-  const rows = combinedTable(board);
-  const allPlay = allPlayRecords(board);
-  return <div className="v2-card v2-table-wrap"><table className="v2-table combined">
+  const [sort, setSort] = useState(STANDINGS_SORT);
+  const records = allPlayRecords(board);
+  const rows = sortTable(combinedTable(board).map(({ slug, team }, index) => ({ slug, team, rank: index + 1, manager: managerName(slug, team), points: team.pointsFor, allPlay: records.get(`${slug}:${team.id}`) })), sort);
+  return <div className="v2-card v2-table-wrap"><table className="v2-table">
     <caption className="sr-only">All 30 teams as one league</caption>
-    <Head allPlay />
-    <tbody>{rows.map(({ slug, team }, index) => <tr key={`${slug}-${team.id}`} className={isFollowedTeam(followed, slug, team.id) ? 'mine' : undefined}>
-      <td className="c-rank">{index + 1}</td>
-      <td className="c-logo"><Logo team={team} /></td>
-      <td className="c-team"><TeamCell slug={slug} team={team} sub={`${LEAGUE_NAME[slug]} · ${team.name}`} /></td>
+    <Head sort={sort} onSort={setSort} />
+    <tbody>{rows.map(({ slug, team, rank, allPlay }) => <tr key={`${slug}-${team.id}`} className={isFollowedTeam(followed, slug, team.id) ? 'mine' : undefined}>
+      <td className="c-rank">{rank}</td>
+      <td className="c-team"><div className="v2-team-line"><Logo team={team} /><TeamCell slug={slug} team={team} sub={`${LEAGUE_NAME[slug]} · ${team.name}`} /></div></td>
       <td className="c-num strong">{record(team)}</td>
-      <td className="c-num c-allplay">{allPlay.has(`${slug}:${team.id}`) ? record(allPlay.get(`${slug}:${team.id}`)!) : '—'}</td>
+      <td className="c-num c-allplay">{allPlay ? record(allPlay) : '—'}</td>
       <td className="c-num">{points(team.pointsFor == null ? null : Math.round(team.pointsFor))}</td>
     </tr>)}</tbody>
   </table></div>;
@@ -124,7 +148,7 @@ export function TablesPage() {
         <div className="v2-segmented" role="group" aria-label="Table">
           {VIEWS.map(item => <button key={item.id} type="button" aria-pressed={view === item.id} onClick={() => navigate(`/tables/${item.id}`, { replace: true })}>{item.label}</button>)}
         </div>
-        {view === 'combined' ? (loaded.length ? <CombinedTable board={board} /> : <p className="v2-empty">Loading…</p>) : data ? <LeagueTable data={data} board={board} /> : <p className="v2-empty">{summaries[view].error ? 'This table is temporarily unavailable.' : 'Loading…'}</p>}
+        {view === 'combined' ? (loaded.length ? <CombinedTable board={board} /> : <p className="v2-empty">Loading…</p>) : data ? <LeagueTable key={data.slug} data={data} board={board} /> : <p className="v2-empty">{summaries[view].error ? 'This table is temporarily unavailable.' : 'Loading…'}</p>}
       </div>
       <aside className="v2-stack">
         <h2 className="v2-h2">Cups</h2>

@@ -232,29 +232,36 @@ a.v2-card:hover { text-decoration: none; }
 /* Tables */
 .v2-table-wrap { overflow-x: auto; }
 .v2-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 15px; }
-.v2-table th { border: 0; padding: 12px 6px 8px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); text-align: left; }
+.v2-table th { border: 0; padding: 4px 6px 0; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); text-align: left; }
 .v2-table td { border: 0; border-top: 1px solid var(--line); padding: 10px 6px; vertical-align: middle; }
 .v2-table th:first-child, .v2-table td:first-child { padding-left: 12px; }
 .v2-table td.c-num:last-child { font-size: 14px; }
 .v2-table th:last-child, .v2-table td:last-child { padding-right: 14px; }
 .v2-table .c-rank { width: 40px; font-family: 'Barlow Condensed', Impact, sans-serif; font-size: 20px; font-weight: 700; }
 .v2-table th.c-rank { font-family: inherit; font-size: 11px; }
-.v2-table .c-logo { width: 46px; }
 .v2-table col.c-rank { width: 40px; }
-.v2-table col.c-logo { width: 48px; }
 .v2-table col.c-wl { width: 62px; }
 .v2-table col.c-pts { width: 54px; }
 .v2-table col.c-allplay { width: 96px; }
 .v2-table .c-num { text-align: right; white-space: nowrap; color: var(--muted); }
 .v2-table .c-num.strong { color: var(--text); font-weight: 600; }
 .v2-table .c-team { max-width: 0; }
+.v2-team-line { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.v2-team-line .v2-team { flex: 1; }
+.v2-team-line .v2-team-manager { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-sort { display: flex; align-items: center; gap: 2px; width: 100%; min-height: 32px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; white-space: nowrap; cursor: pointer; }
+.v2-sort svg { flex: none; }
+.v2-table .c-num .v2-sort { flex-direction: row-reverse; }
+.v2-table th[aria-sort] { color: var(--text); }
+@media (hover: hover) { .v2-sort:hover { color: var(--text); } }
 @media (max-width: 519px) {
-  /* Four numbers and a manager's name need the logo's room on a phone. */
-  .v2-table.combined .c-logo { width: 0; padding: 0; }
-  .v2-table.combined .c-logo .v2-logo { display: none; }
-  .v2-table.combined col.c-allplay { width: 84px; }
-  .v2-table.combined .c-allplay { padding-left: 2px; }
-  .v2-table.combined td.c-allplay { font-size: 14px; }
+  /* Three numbers and a manager's name need the logo's room on a phone. */
+  .v2-table .v2-logo { display: none; }
+  .v2-table col.c-rank { width: 34px; }
+  .v2-table col.c-allplay { width: 84px; }
+  .v2-table .c-allplay { padding-left: 2px; }
+  .v2-table td.c-allplay { font-size: 14px; }
+  .v2-table .v2-chip { height: auto; padding: 3px 8px; line-height: 1.25; white-space: normal; }
 }
 .v2-table tr.down .c-rank { box-shadow: inset 4px 0 0 var(--down); }
 .v2-table tr.up .c-rank { box-shadow: inset 4px 0 0 var(--up); }

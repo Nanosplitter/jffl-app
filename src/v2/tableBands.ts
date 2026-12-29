@@ -107,3 +107,28 @@ export function allPlayRecords(board: SummaryMap): Map<string, AllPlayRecord> {
   }
   return records;
 }
+
+export type SortKey = 'rank' | 'team' | 'record' | 'allPlay' | 'points';
+export interface TableSort { key: SortKey; descending: boolean }
+export const STANDINGS_SORT: TableSort = { key: 'record', descending: true };
+
+/** Tapping the sorted column flips it. A new column starts with its best first, or A to Z. */
+export const nextSort = (current: TableSort, key: SortKey): TableSort =>
+  current.key === key ? { key, descending: !current.descending } : { key, descending: key !== 'rank' && key !== 'team' };
+
+/**
+ * Sorts rows that arrive in standings order. The record column follows the standings, so its tiebreakers match the
+ * rank. Equal values keep their standings order, and missing values go last in both directions.
+ */
+export function sortTable<T extends { manager: string; points: number | null; allPlay?: AllPlayRecord }>(rows: T[], { key, descending }: TableSort): T[] {
+  // Rank 1 is the best record, so rank up and record down are the same order.
+  if (key === 'rank' || key === 'record') return (key === 'record') === descending ? rows.slice() : rows.slice().reverse();
+  const flip = descending ? -1 : 1;
+  if (key === 'team') return rows.slice().sort((a, b) => flip * a.manager.localeCompare(b.manager, 'en', { sensitivity: 'base' }));
+  const value = (row: T) => key === 'points' ? row.points : row.allPlay ? row.allPlay.wins + row.allPlay.ties / 2 : null;
+  return rows.slice().sort((a, b) => {
+    const left = value(a), right = value(b);
+    if (left == null || right == null) return Number(left == null) - Number(right == null);
+    return flip * (left - right);
+  });
+}
