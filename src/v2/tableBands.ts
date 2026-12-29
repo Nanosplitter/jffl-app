@@ -78,12 +78,12 @@ export function combinedTable(board: SummaryMap) {
 export interface AllPlayRecord { wins: number; losses: number; ties: number }
 
 /**
- * Each team's record if it had played every other team in all three leagues every week, keyed "slug:teamId".
+ * Each team's record if it had played every other team in these leagues every week, keyed "slug:teamId".
  * Counts the regular season, like W–L. A week counts once every team has a final score, so nobody is a game ahead.
  */
-export function allPlayRecords(board: SummaryMap): Map<string, AllPlayRecord> {
+export function allPlayRecords(board: SummaryMap, slugs: LeagueSlug[] = LEAGUES.map(league => league.slug)): Map<string, AllPlayRecord> {
   const records = new Map<string, AllPlayRecord>();
-  const leagues = LEAGUES.map(({ slug }) => board[slug]);
+  const leagues = slugs.map(slug => board[slug]);
   if (!leagues.every((data): data is LeagueSummary => !!data)) return records;
   const teamCount = leagues.reduce((sum, data) => sum + data.teams.length, 0);
   for (let week = 1; week <= REGULAR_SEASON_WEEKS; week++) {

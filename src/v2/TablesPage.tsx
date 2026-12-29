@@ -65,8 +65,8 @@ function LeagueTable({ data, board }: { data: LeagueSummary; board: SummaryMap }
   const sb = superbowlAlive(data);
   const cup = jfflCupAlive(board);
   const standings = data.teams.slice().sort((a, b) => (tableRank(a) ?? 99) - (tableRank(b) ?? 99));
-  // Against all 29 other teams, so a team has the same all-play record here and on the Combined table.
-  const records = allPlayRecords(board);
+  // Against this league only. The Combined table counts all 30 teams.
+  const records = allPlayRecords(board, [data.slug]);
   const teams = sortTable(standings.map(team => ({ team, manager: managerName(data.slug, team), points: team.pointsFor, allPlay: records.get(`${data.slug}:${team.id}`) })), sort);
   // The up, stay and down headings only make sense while the teams are in standings order.
   const banded = sort.key === 'rank' || sort.key === 'record';

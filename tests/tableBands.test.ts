@@ -78,3 +78,11 @@ test('tapping a header flips it, and a new column starts best first', () => {
   assert.deepEqual(nextSort(STANDINGS_SORT, 'points'), { key: 'points', descending: true });
   assert.deepEqual(nextSort(STANDINGS_SORT, 'team'), { key: 'team', descending: false });
 });
+
+test('a league table counts all-play against that league only', () => {
+  const { premier } = allPlayBoard();
+  const records = allPlayRecords({ premier } as never, ['premier']);
+  assert.equal(records.size, 2);
+  assert.deepEqual(records.get('premier:1'), { wins: 2, losses: 0, ties: 0 });
+  assert.deepEqual(records.get('premier:2'), { wins: 0, losses: 2, ties: 0 });
+});
