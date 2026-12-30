@@ -930,3 +930,114 @@ a.v2-po-game:hover { text-decoration: none; border-color: var(--muted); }
 .v2-feedback-actions a { display: inline-flex; align-items: center; }
 .v2-feedback-actions a:hover { color: #fff; text-decoration: none; }
 .v2-feedback-error { margin: 0; font-size: 14px; color: var(--down); }
+
+/* Sideways scrolling: the far edge fades and shows an arrow while there is more to see. */
+.v2-side { position: relative; min-width: 0; }
+.v2-side::after { content: ''; position: absolute; z-index: 2; top: 0; right: 0; bottom: 0; width: 32px; background: linear-gradient(to right, transparent, var(--side-edge, var(--surface)) 85%); opacity: 0; transition: opacity .2s; pointer-events: none; }
+.v2-side.after::after { opacity: 1; }
+.v2-side-more { position: absolute; z-index: 3; top: var(--side-more-top, 4px); right: 6px; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 14px; background: var(--text); color: var(--surface); cursor: pointer; }
+.v2-side-more[hidden] { display: none; }
+.v2-side-more::before { content: ''; position: absolute; inset: -6px; }
+.v2-cup .v2-side { --side-edge: var(--canvas); --side-more-top: 8px; }
+.chart-card .v2-side, .chart-panel .v2-side { --side-more-top: calc(50% - 14px); }
+.v2-band-label { position: sticky; left: 14px; }
+
+/* The team name yields to the score, never the other way round. */
+.v2-opp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-result .v2-score-pair, .v2-result > svg { flex: none; }
+
+/* Match cards on phones: the scores sit between the logos, and each name gets half the card below. */
+@media (max-width: 480px) {
+  .mb-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .mb-row > .mb-side { grid-area: 1 / 1; }
+  .mb-row > .mb-side.right { grid-area: 1 / 2; }
+  .mb-row > .mb-score { grid-area: 1 / 1 / 2 / 3; justify-self: center; height: 40px; align-items: center; }
+  .mb-copy { max-width: 100%; }
+  .v2-bench .bn-name, .v2-weekly .swap-name, .st-name, .v2-pl-list .ro-name { white-space: normal; overflow-wrap: break-word; }
+}
+
+/* Smaller phones, and any iPhone set to Larger Text, which lays pages out about 320px wide. */
+@media (max-width: 389px) {
+  .v2-segmented button, .v2-segmented a, .v2-archive .history-tabs a { flex: 1 1 auto; padding: 0 4px; }
+  .v2-segmented.v2-chart-toggle button { padding: 0 14px; }
+  .v2-match-head .v2-segmented button { padding: 0 10px; }
+  .v2-table th { padding-inline: 4px; }
+  .v2-table td { padding-inline: 4px; }
+  .v2-table col.c-rank { width: 34px; }
+  .v2-table col.c-wl { width: 58px; }
+  .v2-table col.c-allplay { width: 76px; }
+  .v2-table col.c-pts { width: 54px; }
+  .v2-table td.c-num { font-size: 14px; }
+
+  .hero-score { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; row-gap: 12px; }
+  .hero-score > .hero-numbers { grid-area: 2 / 1 / 3 / 3; justify-content: space-between; }
+
+  .v2-starters li { padding: 0 8px; }
+  .st-side { gap: 6px; }
+  .st-side .v2-face { width: 28px; height: 28px; }
+  .ro-name { white-space: normal; overflow-wrap: break-word; }
+  .st-meta, .ro-meta { white-space: normal; }
+  .v2-bench li { padding-inline: 12px; }
+  .v2-pl-list .ro-name { flex-wrap: wrap; column-gap: 6px; row-gap: 0; }
+
+  .v2-week-stat header { flex-wrap: wrap; }
+  .v2-weekly .swap-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .v2-weekly .swap-row > .swap-player:first-of-type, .v2-weekly .swap-row > .swap-arrow, .v2-weekly .swap-row > .swap-player:last-of-type { grid-column: 1; grid-row: auto; }
+  .v2-weekly .swap-arrow { rotate: 90deg; height: 20px; }
+
+  .v2-race-copy .v2-chip { height: auto; padding: 3px 8px; line-height: 1.25; white-space: normal; }
+  .v2-pl-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .v2-pl-filters:not(.two) > :last-child { grid-column: 1 / -1; }
+  .v2-weeks { gap: 3px; padding-inline: 8px; }
+  .v2-weeks .v { font-family: 'Barlow Condensed', Impact, sans-serif; font-size: 11px; }
+}
+
+@media (max-width: 349px) {
+  /* The rank and name stay put while the numbers slide past them. */
+  .v2-table { min-width: 372px; }
+  .v2-table .c-rank, .v2-table .c-team { position: sticky; z-index: 1; background: var(--surface); }
+  .v2-table .c-rank { left: 0; }
+  .v2-table .c-team { left: 34px; }
+  .v2-side.before .v2-table .c-team { box-shadow: 8px 0 8px -8px rgba(0,0,0,.35); }
+
+  .v2-starters li { align-items: start; }
+  .st-side, .st-side.right { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .st-side.right { align-items: flex-end; }
+  .st-copy { max-width: 100%; }
+  .v2-starters .st-pts, .v2-starters .st-slot { height: 28px; margin-top: 9px; display: grid; place-items: center; }
+
+  .ro-row { grid-template-columns: minmax(0, 1fr) 34px 32px 34px; padding-inline: 10px; }
+  .ro-player { gap: 8px; }
+  .ro-slot { width: 28px; font-size: 10px; }
+  .ro-player .v2-face { width: 28px; height: 28px; }
+  .ro-head { letter-spacing: 0; }
+  .v2-pl-list .ro-row { grid-template-columns: minmax(0, 1fr) 28px 36px 40px; }
+  .v2-pl-list .ro-head { font-size: 10px; }
+
+  .v2-player-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .v2-player-stats > div:nth-child(odd) { border-left: 0; }
+  .v2-player-stats > div:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .v2-pl-filters.two { grid-template-columns: minmax(0, 1fr); }
+
+  .v2-week-grid { grid-template-columns: minmax(0, 1fr); }
+  .v2-week-stat .week-face { flex-wrap: nowrap; }
+  .v2-week-stat .week-face .week-who { flex-basis: 0; }
+  .v2-week-stat .week-face strong { margin-left: auto; flex-basis: auto; }
+  .v2-result { gap: 8px; padding-inline: 12px; }
+  .v2-result .v2-wk { width: 38px; }
+  .v2-result .v2-wl { width: 14px; }
+  .v2-po-row { gap: 8px; }
+  .v2-match { column-gap: 8px; padding-inline: 12px; }
+}
+
+/* Zoomed in even further. */
+@media (max-width: 299px) {
+  .matchday .shared-ends { flex-wrap: wrap; }
+  .matchday .shared-head { flex-wrap: wrap; }
+  .v2-segmented, .v2-archive .history-tabs { flex-wrap: wrap; }
+  .v2-result .v2-logo, .v2-result > svg { display: none; }
+  .v2-alltime-row { grid-template-columns: 20px minmax(0, 1fr) 44px 52px; gap: 6px; padding-inline: 10px; }
+  .v2-alltime-row.head { font-size: 9px; letter-spacing: 0; }
+  .v2-match { grid-template-columns: minmax(0, 1fr) 36px 36px minmax(0, 1fr); }
+  .v2-match .m-name small { display: none; }
+}

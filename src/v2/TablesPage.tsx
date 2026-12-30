@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react';
 import { useFollowed } from '../account';
 import { PlayoffBanner } from './PlayoffsPage';
+import { SideScroll } from './SideScroll';
 import { usePageLabel } from '../BackLink';
 import { buildCup, seasonOutlook, type CupId, type SummaryMap } from '../competitions';
 import { useSummaries } from '../data';
@@ -47,9 +48,9 @@ function SortHead({ id, label, className, sort, onSort }: { id: SortKey; label: 
 
 function Head({ sort, onSort }: { sort: TableSort; onSort: (sort: TableSort) => void }) {
   const props = { sort, onSort };
-  return <><colgroup><col className="c-rank" /><col /><col className="c-wl" /><col className="c-allplay" /><col className="c-pts" /></colgroup><thead><tr>
+  return <><colgroup><col className="c-rank" /><col className="c-team" /><col className="c-wl" /><col className="c-allplay" /><col className="c-pts" /></colgroup><thead><tr>
     <SortHead id="rank" label="#" className="c-rank" {...props} />
-    <SortHead id="team" label="Team" {...props} />
+    <SortHead id="team" label="Team" className="c-team" {...props} />
     <SortHead id="record" label="W–L" className="c-num" {...props} />
     <SortHead id="allPlay" label="All-play" className="c-num c-allplay" {...props} />
     <SortHead id="points" label="Pts" className="c-num" {...props} />
@@ -71,7 +72,7 @@ function LeagueTable({ data, board }: { data: LeagueSummary; board: SummaryMap }
   // The up, stay and down headings only make sense while the teams are in standings order.
   const banded = sort.key === 'rank' || sort.key === 'record';
   let last: Band | null = null;
-  return <div className="v2-card v2-table-wrap"><table className="v2-table">
+  return <div className="v2-card"><SideScroll className="v2-table-wrap" label={`${data.leagueName} table`}><table className="v2-table">
     <caption className="sr-only">{data.leagueName} table</caption>
     <Head sort={sort} onSort={setSort} />
     <tbody>{teams.flatMap(({ team, allPlay }) => {
@@ -79,7 +80,7 @@ function LeagueTable({ data, board }: { data: LeagueSummary; board: SummaryMap }
       const band = bandFor(data.slug, rank);
       const rows = [];
       if (banded && band !== last) {
-        rows.push(<tr key={`band-${band}`} className={`v2-band ${band}`}><td colSpan={5}>{band === 'up' ? '↑ ' : band === 'down' ? '↓ ' : ''}{bandLabel(data.slug, band)}{!playoffs && <span className="v2-band-note"> if the season ended today</span>}</td></tr>);
+        rows.push(<tr key={`band-${band}`} className={`v2-band ${band}`}><td colSpan={5}><span className="v2-band-label">{band === 'up' ? '↑ ' : band === 'down' ? '↓ ' : ''}{bandLabel(data.slug, band)}{!playoffs && <span className="v2-band-note"> if the season ended today</span>}</span></td></tr>);
         last = band;
       }
       const chip = trophyPath(data.slug, band, sb.has(team.id), cup.has(`${data.slug}:${team.id}`));
@@ -94,7 +95,7 @@ function LeagueTable({ data, board }: { data: LeagueSummary; board: SummaryMap }
       </tr>);
       return rows;
     })}</tbody>
-  </table></div>;
+  </table></SideScroll></div>;
 }
 
 function CombinedTable({ board }: { board: SummaryMap }) {
@@ -102,7 +103,7 @@ function CombinedTable({ board }: { board: SummaryMap }) {
   const [sort, setSort] = useState(STANDINGS_SORT);
   const records = allPlayRecords(board);
   const rows = sortTable(combinedTable(board).map(({ slug, team }, index) => ({ slug, team, rank: index + 1, manager: managerName(slug, team), points: team.pointsFor, allPlay: records.get(`${slug}:${team.id}`) })), sort);
-  return <div className="v2-card v2-table-wrap"><table className="v2-table">
+  return <div className="v2-card"><SideScroll className="v2-table-wrap" label="All 30 teams as one league"><table className="v2-table">
     <caption className="sr-only">All 30 teams as one league</caption>
     <Head sort={sort} onSort={setSort} />
     <tbody>{rows.map(({ slug, team, rank, allPlay }) => <tr key={`${slug}-${team.id}`} className={isFollowedTeam(followed, slug, team.id) ? 'mine' : undefined}>
@@ -112,7 +113,7 @@ function CombinedTable({ board }: { board: SummaryMap }) {
       <td className="c-num c-allplay">{allPlay ? record(allPlay) : '—'}</td>
       <td className="c-num">{points(team.pointsFor == null ? null : Math.round(team.pointsFor))}</td>
     </tr>)}</tbody>
-  </table></div>;
+  </table></SideScroll></div>;
 }
 
 function CupList({ board }: { board: SummaryMap }) {

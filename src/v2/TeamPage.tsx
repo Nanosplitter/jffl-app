@@ -102,7 +102,7 @@ export function TeamPage2() {
       <div className="v2-card v2-list">{results.map(row => <Link key={row.week} className="v2-leader v2-result" to={`/matchday/${meta.slug}/${team.id}?week=${row.week}`}>
         <span className="v2-wk">Wk {row.week}</span>
         <span className={`v2-wl ${row.result}`}>{row.result}</span>
-        <span className="grow v2-opp">{row.opponent && <TeamLogo team={row.opponent} size={24} />}{row.opponentId ? managerFor(meta.slug, row.opponentId)?.manager ?? row.opponent?.name : 'Bye'}</span>
+        <span className="grow v2-opp">{row.opponent && <TeamLogo team={row.opponent} size={24} />}<span className="v2-opp-name">{row.opponentId ? managerFor(meta.slug, row.opponentId)?.manager ?? row.opponent?.name : 'Bye'}</span></span>
         <span className="v2-score-pair"><b>{points(row.mine == null ? null : Math.round(row.mine))}</b><span className="v2-muted"> – {points(row.theirs == null ? null : Math.round(row.theirs))}</span></span>
         <ChevronRight size={16} aria-hidden="true" />
       </Link>)}</div>

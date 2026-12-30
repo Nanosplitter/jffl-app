@@ -733,9 +733,6 @@ a.title-winner:hover > span:not(.sr-only):not(.title-race):not(.title-tip),
 :root[data-theme=dark] .chart-card,
 :root[data-theme=dark] .chart-panel { background: var(--surface-muted); }
 @media(max-width:900px) {
-  .chart-card { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; padding-bottom: 12px; scrollbar-color: var(--line) transparent; }
-  .chart-card::-webkit-scrollbar { height: 8px; }
-  .chart-card::-webkit-scrollbar-thumb { background: var(--line); border-radius: 99px; }
   .chart-card .score-chart,
   .chart-card .score-chart-canvas { min-width: 980px; }
   .chart-scroll { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-color: var(--line) transparent; }

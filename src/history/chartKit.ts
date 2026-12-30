@@ -35,6 +35,8 @@ export interface ResolvedChart {
   warnings: string[];
   /** Suggested pixel height for the chart area. */
   height: number;
+  /** Narrowest readable chart, in pixels. A smaller screen scrolls it sideways. */
+  minWidth?: number;
   /** Controls that make sense for this chart. */
   datasetIds: string[];
 }

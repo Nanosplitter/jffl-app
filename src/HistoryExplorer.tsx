@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { SideScroll } from './v2/SideScroll';
 import { useLiveArchive } from './useLiveArchive';
 import { ArchiveChart, useDarkMode } from './history/ArchiveChart.tsx';
 import { careerSeasons, draftGroups, h2hMargins, horizontalBars, scoringLine, seasonLine, seriesBars, stackedBars } from './history/archiveCharts.ts';
@@ -135,8 +136,8 @@ function recordBarOptions(compact: boolean, wideRoom: number, reference: { value
   return {
     fontSize: compact ? 15 : 16,
     barMaxWidth: 36,
-    nameWidth: compact ? 150 : 270,
-    labelInside: compact,
+    nameWidth: 270,
+    labelAbove: compact,
     room: wideRoom,
     ...(reference && keepReference(compact, reference.value, values) ? { reference } : {}),
   };
@@ -527,7 +528,7 @@ function PairChart({ left, right, games }: { left: string; right: string; games:
       tip: `<b>${event}</b> · ${esc(game.league)}<br/>${esc(left)} ${points(leftScore)}, ${esc(right)} ${points(rightScore)}`,
     };
   })), [dark, left, right, games]);
-  return <div className="chart-panel chart-scroll"><ArchiveChart option={option} summary={`${left} versus ${right}. Each bar is ${left}'s single-week margin, including playoffs and league cups. JFFL Cup games are left off because their scores cover two weeks. Bars above zero are wins for ${left}.`} height={460} /></div>;
+  return <div className="chart-panel"><SideScroll className="chart-scroll" label={`${left} versus ${right}`}><ArchiveChart option={option} summary={`${left} versus ${right}. Each bar is ${left}'s single-week margin, including playoffs and league cups. JFFL Cup games are left off because their scores cover two weeks. Bars above zero are wins for ${left}.`} height={460} /></SideScroll></div>;
 }
 
 function SeriesChart({ rows, mode, summary, onSelect }: { rows: SeriesRow[]; mode: 'meetings' | 'share'; summary: string; onSelect?: (pair: [string, string]) => void }) {
@@ -644,7 +645,7 @@ export function DraftPage() {
   ), [dark, draftPositions]);
   const summary = draftPositions.map(slot => `Pick ${slot.slot}: ${rate(slot.titles, slot.seasons)}% won the league, ${rate(slot.topThree, slot.seasons)}% top 3, from ${slot.seasons} seasons`).join('. ');
   return <Shell title="Draft slot">
-    <div className="chart-card"><ArchiveChart option={option} summary={summary} height={520} /></div>
+    <div className="chart-card"><SideScroll className="chart-scroll" label="Draft slot results"><ArchiveChart option={option} summary={summary} height={520} /></SideScroll></div>
   </Shell>;
 }
 

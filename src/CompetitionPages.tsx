@@ -26,6 +26,7 @@ import { finalsNote } from './finalsRematch';
 import { useFinishedSeriesGames } from './useSeriesGames';
 import { roundSlug } from './sharePaths';
 import { weeklyWeek } from './weeklyPath';
+import { SideScroll } from './v2/SideScroll';
 import { CupHero, CupMatchHero, CupTabs } from './v2/CupHero';
 import { MirroredStarters } from './v2/Starters';
 import { matchdayMatches, playerBoard } from './matchday';
@@ -200,7 +201,7 @@ export function CupPage() {
   const tree = selectedRound === 'all' && (balanced || leagueCup);
   return <div className="v2-page v2-cup"><div className="v2-title"><h1>Cups</h1><span className="v2-muted">{cupId === 'jffl' ? 'Two-week ties' : 'One-week ties'}</span></div><CupTabs cupId={cupId} /><CupHero cup={cup} data={data} />
     <div className="bracket-controls"><ManagerHighlight participants={participants} highlighted={highlighted} onChange={key => { const person = MANAGERS.find(item => item.key === key); const base = roundParam ? `/cups/${cupId}/round/${roundParam}` : `/cups/${cupId}`; navigate(person ? `${base}/highlight/${encodeURIComponent(person.manager)}` : base); }} />{selectedRound !== 'all' && <Link className="round-back" to={highlighted ? `/cups/${cupId}/highlight/${encodeURIComponent(managerName)}` : `/cups/${cupId}`}>Full bracket</Link>}</div>
-    <div className={`bracket-scroll ${selectedRound !== 'all' ? 'single-round' : tree ? 'bracket-tree' : 'bracket-flow'}${leagueCup && tree ? ' league-bracket' : ''}`} tabIndex={0} role="region" aria-label={selectedRound === 'all' ? `${cup.name} full bracket. Scroll horizontally to see later rounds.` : `${cup.name} selected round`}><div className="bracket-columns">{cup.rounds.map((round, roundIndex) => {
+    <SideScroll className={`bracket-scroll ${selectedRound !== 'all' ? 'single-round' : tree ? 'bracket-tree' : 'bracket-flow'}${leagueCup && tree ? ' league-bracket' : ''}`} label={selectedRound === 'all' ? `${cup.name} full bracket. Scroll horizontally to see later rounds.` : `${cup.name} selected round`}><div className="bracket-columns">{cup.rounds.map((round, roundIndex) => {
       if (selectedRound !== 'all' && String(roundIndex) !== selectedRound) return null;
       const average = roundScoreAverage(round);
       return <section className="bracket-round" key={round.name}><header className="round-heading"><div><p className="eyebrow">{round.weeks.length>1?'WEEKS':'WEEK'} {round.weeks.join(' + ')}</p><h2>{selectedRound === 'all' ? <Link className="round-jump" to={`/cups/${cupId}/round/${roundSlug(round.name)}${highlighted ? `/highlight/${encodeURIComponent(managerName)}` : ''}`} aria-label={`Open ${round.name}`}>{round.name}<ArrowUpRight size={16} aria-hidden="true" /></Link> : round.name}</h2></div><span>{average == null ? '— avg' : `${points(average)} avg`}</span></header><div className="round-matches">{(leagueCup && tree && roundIndex === 0 ? [round.matches[0] ?? null, null, null, round.matches[1] ?? null] : round.matches).map((match, index) => {
@@ -210,7 +211,7 @@ export function CupPage() {
         const card = <MatchCard key={tree ? undefined : match.id} match={match} weeks={match.weeks} data={data} highlighted={highlighted} index={matchIndex} layout={board ? 'board' : 'slot'} cupId={cupId} players={board ? (rostersReady ? players : null) : undefined} />;
         return tree ? <div className={`bracket-slot${leagueCup && roundIndex === 0 ? ' play-in' : ''}`} key={match.id}>{card}</div> : card;
       })}</div></section>;
-    })}</div></div>
+    })}</div></SideScroll>
     <details className="explainer"><summary>How the cups work</summary><p>Your ESPN score counts in your regular league matchup and in any cup tie scheduled for that week. JFFL Cup totals combine two weeks; league cups use one week. The top six seeds in a league cup get first-round byes.</p><p>Winners advance only after every scoring leg is final. A level tie plays again the next week. If that replay is also level, they settle it with an old fashioned duel.</p></details>
   </div>;
 }
@@ -443,8 +444,8 @@ export function LeagueStandingsCard({ meta, teams, field, updated, race, error =
 function WeekNav({ week, count }: { week: number; count: number }) {
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    list.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-  }, [week]);
+    list.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  }, [week, count]);
   if (count < 1) return null;
   const step = (to: string | null, label: string, icon: ReactNode) => to
     ? <Link className="week-nav-step" aria-label={label} to={to}>{icon}</Link>

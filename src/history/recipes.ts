@@ -60,7 +60,7 @@ function rivalryMatrix(spec: ChartSpec, env: BuildEnv): ResolvedChart {
   };
   const range = p.from || p.to ? ` for ${p.from ?? 2002} to ${p.to ?? 2025}` : '';
   return skeleton(spec, {
-    option, height: Math.max(340, 120 + names.length * 34),
+    option, height: Math.max(340, 120 + names.length * 34), minWidth: 80 + names.length * 24,
     table: { columns: ['Manager (row) vs column', ...names], rows: table },
     summary: `Head-to-head heatmap${range} for ${names.join(', ')}. Each cell is the row manager's regular-season win percentage against the column manager.`,
     caveats: ['Regular-season games only. Cells show the row manager\u2019s win percentage with ties left out. Blank cells mean no games.'],

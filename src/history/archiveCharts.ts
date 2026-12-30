@@ -35,7 +35,7 @@ function yZoom(theme: Theme, count: number, visible: number) {
   ];
 }
 
-export function horizontalBars(dark: boolean, categories: string[], points: ChartPoint[], opts: { name?: string; max?: number; visible?: number; room?: number; fontSize?: number; barMaxWidth?: number; nameWidth?: number; labelInside?: boolean; reference?: { value: number; name: string; label: string; tip: string } } = {}) {
+export function horizontalBars(dark: boolean, categories: string[], points: ChartPoint[], opts: { name?: string; max?: number; visible?: number; room?: number; fontSize?: number; barMaxWidth?: number; nameWidth?: number; labelAbove?: boolean; reference?: { value: number; name: string; label: string; tip: string } } = {}) {
   const { theme, accent } = chartTheme(dark);
   const reference = opts.reference;
   const names = reference ? [...categories, reference.name] : categories;
@@ -43,10 +43,10 @@ export function horizontalBars(dark: boolean, categories: string[], points: Char
   const visible = Math.max(opts.visible ?? 12, names.length <= 16 ? names.length : 0);
   const zoom = yZoom(theme, names.length, visible);
   const labeled = rows.some(point => point.label);
-  const inside = opts.labelInside === true;
-  const room = inside ? 12 : opts.room ?? (labeled ? 132 : 16);
+  // On a phone each name and number share a full-width line above their bar, so neither is cut off.
+  const above = opts.labelAbove === true;
+  const room = above ? 12 : opts.room ?? (labeled ? 132 : 16);
   const size = opts.fontSize ?? 12;
-  const ink = (color?: string) => color === theme.palette[1] || (theme.dark && color === theme.palette[5]) ? '#151719' : '#ffffff';
   return {
     ...baseOption(theme),
     legend: undefined,
@@ -59,22 +59,21 @@ export function horizontalBars(dark: boolean, categories: string[], points: Char
       triggerEvent: rows.some(point => point.pair),
       axisLabel: {
         color: (value: string) => value === reference?.name ? theme.palette[1] : theme.text,
-        interval: 0, width: opts.nameWidth ?? (inside ? 128 : 180), overflow: 'truncate' as const, fontSize: size,
+        interval: 0, show: !above, width: opts.nameWidth ?? 180, overflow: 'truncate' as const, fontSize: size,
       },
     },
     series: [{
       type: 'bar' as const, name: opts.name ?? 'Value', cursor: rows.some(point => point.url || point.pair) ? 'pointer' as const : 'default' as const,
       data: rows.map(point => ({
         value: point.value, tip: point.tip, url: point.url, pair: point.pair, stat: point.label,
-        itemStyle: { color: point.color ?? accent, borderRadius: inside ? [6, 6, 6, 6] : [0, 6, 6, 0] },
-        label: inside ? { color: ink(point.color ?? accent) } : undefined,
+        itemStyle: { color: point.color ?? accent, borderRadius: above ? 4 : [0, 6, 6, 0] },
       })),
-      barMaxWidth: opts.barMaxWidth ?? 22,
+      barMaxWidth: above ? 14 : opts.barMaxWidth ?? 22,
       label: {
-        show: labeled, position: inside ? 'insideLeft' as const : 'right' as const, distance: inside ? 10 : 10,
-        overflow: inside ? 'none' as const : undefined,
-        color: theme.text, fontSize: opts.fontSize ? opts.fontSize : 13, fontWeight: 600, lineHeight: inside ? 18 : undefined,
-        formatter: (params: { data?: { stat?: string } }) => params.data?.stat ?? '',
+        show: labeled || above, position: above ? [0, -20] : 'right' as const, distance: 10,
+        color: theme.text, fontSize: above ? 13 : opts.fontSize ?? 13, fontWeight: above ? 500 : 600,
+        rich: { stat: { fontSize: 13, fontWeight: 700 } },
+        formatter: (params: { name?: string; data?: { stat?: string } }) => above ? `${params.name ?? ''}   {stat|${params.data?.stat ?? ''}}` : params.data?.stat ?? '',
       },
       emphasis: { itemStyle: { opacity: 0.85 } },
     }],
@@ -305,7 +304,7 @@ export function seriesBars(dark: boolean, rows: SeriesRow[], mode: 'meetings' | 
     visible: rows.length,
     fontSize: compact ? 15 : 16,
     barMaxWidth: 40,
-    labelInside: compact,
+    labelAbove: compact,
     room: compact ? 8 : 228,
   });
 }

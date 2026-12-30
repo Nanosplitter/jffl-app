@@ -1,4 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { SideScroll } from './v2/SideScroll';
 import { Download, Link2, RotateCcw, SlidersHorizontal, Table2 } from 'lucide-react';
 import { controlTable, datasetOf, rerunDataset, type Session } from './history/askRuntime.ts';
 import { type Controls } from './history/askTools.ts';
@@ -200,9 +201,9 @@ export const ChartView = forwardRef<ChartHandle, ChartViewProps>(function ChartV
     {resolved.cards && resolved.cards.length > 0 && <dl className="ask-cards">
       {resolved.cards.map(card => <div key={card.label}><dt>{card.label}</dt><dd>{card.value}</dd>{card.note && <small>{card.note}</small>}</div>)}
     </dl>}
-    {resolved.kind === 'echarts' && <div className="ask-canvas-wrap">
-      <div ref={hostRef} className="ask-canvas" style={{ height: resolved.height }} role="img" aria-label={resolved.summary} />
-    </div>}
+    {resolved.kind === 'echarts' && <div className="ask-canvas-wrap"><SideScroll className="table-scroll" label={resolved.title}>
+      <div ref={hostRef} className="ask-canvas" style={{ height: resolved.height, minWidth: resolved.minWidth }} role="img" aria-label={resolved.summary} />
+    </SideScroll></div>}
     {resolved.kind === 'table' && (rows.length > 0 ? <DataTable table={resolved.table} caption={resolved.title} /> : <p className="ask-empty">{resolved.summary}</p>)}
     {resolved.kind !== 'table' && <p className="sr-only">{resolved.summary}</p>}
     <div className="ask-chart-actions">
@@ -250,12 +251,12 @@ function cellInk(cell: unknown) {
 function DataTable({ table, caption }: { table: ResolvedChart['table']; caption: string }) {
   const ordered = putLeagueLast(table.columns, table.rows);
   const shown = ordered.rows.slice(0, 200);
-  return <div className="table-scroll ask-data" tabIndex={0} role="region" aria-label={caption}>
+  return <SideScroll className="table-scroll ask-data" label={caption}>
     <table>
       <caption className="sr-only">{caption}</caption>
       <thead><tr>{ordered.columns.map(column => <th key={column} scope="col">{column}</th>)}</tr></thead>
       <tbody>{shown.map((row, index) => <tr key={index}>{row.map((cell, position) => <td key={position} className={[typeof cell === 'number' ? 'numeric' : '', cellInk(cell)].filter(Boolean).join(' ') || undefined}>{fmt(cell, 2)}</td>)}</tr>)}</tbody>
     </table>
     {table.rows.length > shown.length && <p className="ask-control-note">Showing {shown.length} of {table.rows.length} rows. Download the CSV for all of them.</p>}
-  </div>;
+  </SideScroll>;
 }

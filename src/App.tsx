@@ -39,6 +39,7 @@ import { DEFAULT_AVAILABLE_SORT, availableRows, comparePlayers, lineupSwaps, ros
 import { byeWeek } from './byeWeeks';
 import { canStillSwing, closestListed, closestOpen, compareByLineup, pointsStillToPlay, slotLabel, slotsLabel } from './lineups';
 import { BackTrail, SiteBack, usePageLabel } from './BackLink';
+import { SideScroll } from './v2/SideScroll';
 import { TopBar } from './v2/Shell';
 import { TabBar } from './v2/TabBar';
 import { Face } from './v2/Starters';
@@ -412,7 +413,7 @@ function PlayerPage() {
         {availableIn}
         {weeks.length > 0 && <section className="v2-card v2-player-weeks" aria-label="Points by week"><h2 className="v2-card-title">Points by week</h2><div className="v2-player-bars">{weeks.map(week => <div key={week.week} className="v2-player-bar"><span className="v2-player-bar-value">{points(week.points)}</span><span className="v2-player-bar-fill" style={{ height: `${Math.max(2, ((week.points ?? 0) / best) * 100)}%` }} /><span className="v2-player-bar-week">{week.week}</span></div>)}</div></section>}
       </div>
-      {(weeks.length > 0 || statNames.length > 0) && <section className="v2-card v2-player-table" aria-label="Statistics"><h2 className="v2-card-title">Statistics</h2><div className="table-scroll" tabIndex={0} role="region" aria-label={`${player.name} statistics by week`}><table><thead><tr><th>Week</th><th>Pts</th>{statNames.map(key => <th key={key}>{key}</th>)}</tr></thead><tbody>{weeks.map(week => <tr key={week.week}><th>{week.week}</th><td className="strong">{points(week.points)}</td>{statNames.map(key => <td key={key}>{points(week.stats[key])}</td>)}</tr>)}<tr className="total"><th>Season</th><td className="strong">{points(player.seasonPoints)}</td>{statNames.map(key => <td key={key}>{points(player.seasonStats[key])}</td>)}</tr></tbody></table></div></section>}
+      {(weeks.length > 0 || statNames.length > 0) && <section className="v2-card v2-player-table" aria-label="Statistics"><h2 className="v2-card-title">Statistics</h2><SideScroll className="table-scroll" label={`${player.name} statistics by week`}><table><thead><tr><th>Week</th><th>Pts</th>{statNames.map(key => <th key={key}>{key}</th>)}</tr></thead><tbody>{weeks.map(week => <tr key={week.week}><th>{week.week}</th><td className="strong">{points(week.points)}</td>{statNames.map(key => <td key={key}>{points(week.stats[key])}</td>)}</tr>)}<tr className="total"><th>Season</th><td className="strong">{points(player.seasonPoints)}</td>{statNames.map(key => <td key={key}>{points(player.seasonStats[key])}</td>)}</tr></tbody></table></SideScroll></section>}
     </div>
   </div>;
 }

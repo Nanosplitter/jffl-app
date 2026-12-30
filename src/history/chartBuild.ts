@@ -110,7 +110,7 @@ function typedChart(spec: ChartSpec, dataset: Dataset, env: BuildEnv): ResolvedC
       visualMap: { min: spec.yMin ?? Math.min(...values), max: spec.yMax ?? Math.max(...values), calculable: true, orient: 'horizontal', left: 'center', bottom: 4, textStyle: { color: theme.muted }, inRange: { color: [theme.dark ? '#14202b' : '#e8f3f9', theme.accent] } },
       series: [{ type: 'heatmap', data: cells, label: { show: columns.length * rows.length <= 120, color: theme.text, formatter: (params: { value: [number, number, number] }) => fmt(params.value[2]) }, emphasis: { itemStyle: { borderColor: theme.text, borderWidth: 1 } } }],
     };
-    return { ...base, option, height: Math.max(300, 90 + rows.length * 30), summary: `Heatmap of ${value} by ${rowColumn} (rows) and ${x} (columns). ${cells.length} cells, from ${fmt(Math.min(...values))} to ${fmt(Math.max(...values))}.` };
+    return { ...base, option, height: Math.max(300, 90 + rows.length * 30), minWidth: 80 + columns.length * 24, summary: `Heatmap of ${value} by ${rowColumn} (rows) and ${x} (columns). ${cells.length} cells, from ${fmt(Math.min(...values))} to ${fmt(Math.max(...values))}.` };
   }
 
   if (spec.type === 'radar') {
