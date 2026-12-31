@@ -58,3 +58,12 @@ test('a live card copies as its facts and an escaped link', () => {
   assert.match(html, /href="https:\/\/jffl\.org\/league\/premier\/match\/3-1\?a=1&amp;b=&quot;2&quot;"/);
   assert.doesNotMatch(plain, /could not be copied/);
 });
+
+test('headings, dividers, and numbered lists keep their formatting in an email copy', () => {
+  const { html, plain } = renderEmail({ answer: '### Premier\n\n3. Brandi\n4. *Jason*\n\n---\n\nDone', pieces: [] });
+  assert.match(html, /font-size:20px[^>]*><b [^>]*>/);
+  assert.match(html, /<ol start="3" .*<i>.*Jason.*<\/i>.*<\/ol>/);
+  assert.match(html, /<hr /);
+  assert.doesNotMatch(html, /###|---/);
+  assert.equal(plain, 'Premier\n\n3. Brandi\n4. Jason\n\n---\n\nDone');
+});

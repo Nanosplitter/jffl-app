@@ -47,9 +47,17 @@ html:has(.ask-page) { scroll-padding-bottom: 200px; }
 }
 .ask-email-copy:hover { color: var(--accent-ink); }
 .ask-answer { font-size: .92rem; line-height: 1.75; max-width: 760px; overflow-wrap: anywhere; }
-.ask-answer p + p, .ask-answer ul + p, .ask-answer p + ul { margin-top: 12px; }
-.ask-answer ul { margin: 0; padding-left: 20px; }
+.ask-answer > * { margin: 0; }
+.ask-answer > * + * { margin-top: 12px; }
+.ask-answer ul { padding-left: 20px; }
+.ask-answer ol { padding-left: 26px; }
 .ask-answer strong { font-weight: 700; }
+.ask-answer em { font-style: italic; }
+.ask-answer h3 { font-family: 'Barlow Condensed', Impact, sans-serif; font-size: 1.5em; font-weight: 800; line-height: 1.1; }
+.ask-answer h4 { font-size: 1.05em; font-weight: 700; line-height: 1.3; }
+.ask-answer > * + :is(h3, h4) { margin-top: 22px; }
+.ask-answer hr { border: 0; border-top: 1px solid var(--line); }
+.ask-answer > * + hr { margin-top: 20px; }
 .ask-answer .ink-premier { color: #4f7a22; }
 .ask-answer .ink-championship { color: #4c76a2; }
 .ask-answer .ink-league-one { color: #8f5e16; }

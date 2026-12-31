@@ -1,8 +1,8 @@
 import { MANAGERS } from '../reference.ts';
 
 /**
- * Turns model text into safe blocks. Paragraphs, simple lists, bold, and a fixed set of color
- * tags are recognized. Every other character, including HTML, stays plain text.
+ * Turns model text into safe blocks. Paragraphs, headings, dividers, simple lists, bold, italics,
+ * and a fixed set of color tags are recognized. Every other character, including HTML, stays plain text.
  */
 export const INKS = ['premier', 'championship', 'league-one', 'jffl', 'combined'] as const;
 export type Ink = (typeof INKS)[number];
@@ -58,7 +58,7 @@ function paintWords(runs: Inline[], words: Array<[RegExp, Ink]>, replace = false
     }
     hits.sort((a, b) => a.start - b.start);
     let at = 0;
-    const carry = (text: string, color: Ink | undefined): Inline => color ? { text, bold: run.bold, color } : { text, bold: run.bold };
+    const carry = (text: string, color: Ink | undefined): Inline => ({ text, bold: run.bold, ...(run.italic ? { italic: true } : {}), ...(color ? { color } : {}) });
     for (const hit of hits) {
       if (hit.start < at) continue;
       if (hit.start > at) painted.push(carry(run.text.slice(at, hit.start), run.color));
@@ -73,7 +73,7 @@ function paintWords(runs: Inline[], words: Array<[RegExp, Ink]>, replace = false
 const paintLeagues = (runs: Inline[]) => paintWords(runs, LEAGUE_WORDS);
 const paintManagers = (runs: Inline[]) => paintWords(runs, MANAGER_WORDS, true);
 
-export interface Inline { text: string; bold: boolean; color?: Ink; mark?: boolean; followed?: boolean }
+export interface Inline { text: string; bold: boolean; italic?: boolean; color?: Ink; mark?: boolean; followed?: boolean }
 
 /** Marks a run that is exactly the followed manager's nickname. */
 function markFollowed(runs: Inline[], name?: string | null): Inline[] {
@@ -104,7 +104,17 @@ function splitMarks(runs: Inline[]): Inline[] {
   }
   return out.filter(run => run.mark || run.text);
 }
-export type Block = { type: 'p'; inline: Inline[] } | { type: 'ul'; items: Inline[][] };
+export type Block =
+  | { type: 'p'; inline: Inline[] }
+  /** Level 1 is the largest heading the answer uses. Everything smaller is level 2. */
+  | { type: 'h'; level: 1 | 2; inline: Inline[] }
+  | { type: 'hr' }
+  | { type: 'ul'; items: Inline[][] }
+  | { type: 'ol'; start: number; items: Inline[][] };
+
+const HEADING = /^(#{1,6})\s+(.+?)(?:\s+#+)?$/;
+const DIVIDER = /^([-*_])(?:\s*\1){2,}$/;
+const ITALIC = /(?<![\w*])\*(?![\s*])([^*]+?)(?<!\s)\*(?![\w*])|(?<![\w_])_(?![\s_])([^_]+?)(?<!\s)_(?![\w_])/g;
 
 const isInk = (name: string): name is Ink => INK_SET.has(name);
 
@@ -166,11 +176,20 @@ export function inlineOf(text: string, followedName?: string | null): Inline[] {
   const source = painted.text;
   const boldAt = new Array<boolean>(source.length).fill(false);
   const hide = new Array<boolean>(source.length).fill(false);
-  for (const match of source.matchAll(/\*\*(.+?)\*\*/g)) {
+  for (const match of source.matchAll(/\*\*(.+?)\*\*(?!\*)/g)) {
     const start = match.index ?? 0;
     const end = start + match[0].length;
     hide[start] = hide[start + 1] = hide[end - 2] = hide[end - 1] = true;
     for (let index = start + 2; index < end - 2; index += 1) boldAt[index] = true;
+  }
+  const italicAt = new Array<boolean>(source.length).fill(false);
+  // Bold markers are blanked out first, so only single markers are left to read as italics.
+  const single = source.split('').map((char, index) => (hide[index] ? '\0' : char)).join('');
+  for (const match of single.matchAll(ITALIC)) {
+    const start = match.index ?? 0;
+    const end = start + match[0].length;
+    hide[start] = hide[end - 1] = true;
+    for (let index = start + 1; index < end - 1; index += 1) italicAt[index] = true;
   }
   const colorAt = new Array<Ink | undefined>(source.length);
   const spans = [...painted.spans].sort((a, b) => (b.end - b.start) - (a.end - a.start));
@@ -180,18 +199,21 @@ export function inlineOf(text: string, followedName?: string | null): Inline[] {
   const runs: Inline[] = [];
   let buf = '';
   let bold = false;
+  let italic = false;
   let color: Ink | undefined;
   const flush = () => {
     if (!buf) return;
-    runs.push(color ? { text: buf, bold, color } : { text: buf, bold });
+    runs.push({ text: buf, bold, ...(italic ? { italic } : {}), ...(color ? { color } : {}) });
     buf = '';
   };
   for (let index = 0; index < source.length; index += 1) {
     if (hide[index]) continue;
     const nextBold = boldAt[index];
+    const nextItalic = italicAt[index];
     const nextColor = colorAt[index];
-    if (buf && (nextBold !== bold || nextColor !== color)) flush();
+    if (buf && (nextBold !== bold || nextItalic !== italic || nextColor !== color)) flush();
     bold = nextBold;
+    italic = nextItalic;
     color = nextColor;
     buf += source[index];
   }
@@ -201,29 +223,40 @@ export function inlineOf(text: string, followedName?: string | null): Inline[] {
 
 export function parseAnswer(text: string, followedName?: string | null): Block[] {
   const blocks: Block[] = [];
-  let list: Inline[][] | null = null;
+  const lines = text.replace(/\r/g, '').split('\n').map(line => line.trim());
+  const topHeading = Math.min(...lines.map(line => HEADING.exec(line)?.[1].length ?? Infinity));
+  let list: Extract<Block, { items: Inline[][] }> | null = null;
   let paragraph: string[] = [];
-  const flushParagraph = () => {
+  const flush = () => {
     if (paragraph.length) blocks.push({ type: 'p', inline: inlineOf(paragraph.join(' '), followedName) });
     paragraph = [];
-  };
-  const flushList = () => {
-    if (list) blocks.push({ type: 'ul', items: list });
     list = null;
   };
-  for (const raw of text.replace(/\r/g, '').split('\n')) {
-    const line = raw.trim();
-    const bullet = /^(?:[-*\u2022]|\d+[.)])\s+(.+)$/.exec(line);
-    if (!line) { flushParagraph(); flushList(); continue; }
-    if (bullet) {
-      flushParagraph();
-      (list ??= []).push(inlineOf(bullet[1], followedName));
-    } else {
-      flushList();
+  const addItem = (type: 'ul' | 'ol', start: number, item: string) => {
+    if (list?.type !== type) {
+      flush();
+      list = type === 'ol' ? { type, start, items: [] } : { type, items: [] };
+      blocks.push(list);
+    }
+    list.items.push(inlineOf(item, followedName));
+  };
+  for (const line of lines) {
+    const heading = HEADING.exec(line);
+    const bullet = /^[-*\u2022]\s+(.+)$/.exec(line);
+    const numbered = /^(\d+)[.)]\s+(.+)$/.exec(line);
+    // A bare run of # is a heading that is still streaming in.
+    if (!line || /^#{2,6}$/.test(line)) flush();
+    else if (DIVIDER.test(line)) { flush(); blocks.push({ type: 'hr' }); }
+    else if (heading) {
+      flush();
+      blocks.push({ type: 'h', level: heading[1].length === topHeading ? 1 : 2, inline: inlineOf(heading[2], followedName) });
+    } else if (bullet) addItem('ul', 1, bullet[1]);
+    else if (numbered) addItem('ol', Number(numbered[1]), numbered[2]);
+    else {
+      if (list) flush();
       paragraph.push(line);
     }
   }
-  flushParagraph();
-  flushList();
+  flush();
   return blocks;
 }

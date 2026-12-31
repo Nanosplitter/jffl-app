@@ -34,12 +34,14 @@ const SUPERSCRIPT = '⁰¹²³⁴⁵⁶⁷⁸⁹';
 const raised = (value: string) => [...value].map(digit => SUPERSCRIPT[Number(digit)] ?? digit).join('');
 const inlineHtml = (parts: Inline[]) => parts.map(part => {
   if (part.mark) return `<sup class="rank-mark">${esc(part.text)}</sup>`;
-  const body = colored(part.text, part.color);
+  const ink = colored(part.text, part.color);
+  const body = part.italic ? `<i>${ink}</i>` : ink;
   return part.bold ? boldHtml(body, part.color ? INK_ON_LIGHT[part.color] : BOLD) : body;
 }).join('');
 const inlinePlain = (parts: Inline[]) => parts.map(part => part.mark ? raised(part.text) : part.text).join('');
 
 const paragraphStyle = `margin:0 0 12px;font-family:Calibri,Arial,sans-serif;font-size:16px;line-height:1.45;${fill(TEXT)}background-color:transparent;`;
+const headingStyle = (level: 1 | 2) => paragraphStyle.replace('font-size:16px', `font-size:${level === 1 ? 20 : 17}px`);
 const mutedStyle = 'margin:0 0 12px;font-family:Calibri,Arial,sans-serif;font-size:14px;line-height:1.45;color:#62686d;background-color:transparent;';
 
 function tableHtml(columns: string[], rows: Cell[][]) {
@@ -82,9 +84,17 @@ export function renderEmail(input: { question?: string; answer: string; pieces: 
     if (block.type === 'p') {
       pushParagraph(inlineHtml(block.inline));
       plain.push(inlinePlain(block.inline), '');
+    } else if (block.type === 'h') {
+      pushParagraph(boldHtml(inlineHtml(block.inline.map(part => ({ ...part, bold: false })))), headingStyle(block.level));
+      plain.push(inlinePlain(block.inline), '');
+    } else if (block.type === 'hr') {
+      html.push('<hr style="margin:0 0 12px;border:0;border-top:1px solid #d9dcdf;" />');
+      plain.push('---', '');
     } else {
-      html.push(`<ul style="margin:0 0 12px;padding-left:22px;font-family:Calibri,Arial,sans-serif;font-size:16px;line-height:1.45;${fill(TEXT)}background-color:transparent;">${block.items.map(item => `<li style="background-color:transparent;${fill(TEXT)}">${inlineHtml(item)}</li>`).join('')}</ul>`);
-      plain.push(...block.items.map(item => `- ${inlinePlain(item)}`), '');
+      const start = block.type === 'ol' ? block.start : 1;
+      const open = block.type === 'ol' && start !== 1 ? `ol start="${start}"` : block.type;
+      html.push(`<${open} style="margin:0 0 12px;padding-left:22px;font-family:Calibri,Arial,sans-serif;font-size:16px;line-height:1.45;${fill(TEXT)}background-color:transparent;">${block.items.map(item => `<li style="background-color:transparent;${fill(TEXT)}">${inlineHtml(item)}</li>`).join('')}</${block.type}>`);
+      plain.push(...block.items.map((item, index) => `${block.type === 'ol' ? `${start + index}.` : '-'} ${inlinePlain(item)}`), '');
     }
   }
   for (const piece of input.pieces) {

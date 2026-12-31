@@ -162,6 +162,19 @@ test('answer text becomes safe blocks: paragraphs, lists, bold, and nothing exec
   assert.deepEqual(blocks[2], { type: 'p', inline: [{ text: '<script>alert(1)</script>', bold: false }] });
 });
 
+test('headings, dividers, numbered lists, and italics become blocks instead of raw markdown', () => {
+  const blocks = parseAnswer('### Premier\nStandings:\n1. Brandi\n2. Jason\n* (1) Brandi 95\n\n---\n\n#### **Final** ####\n\n3) Third\n\nIt was *very* close, ***truly***, 3 * 4 * 5, snake_case_name.\n##');
+  assert.deepEqual(blocks.map(block => block.type), ['h', 'p', 'ol', 'ul', 'hr', 'h', 'ol', 'p']);
+  assert.deepEqual(blocks[0], { type: 'h', level: 1, inline: [{ text: 'Premier', bold: false, color: 'premier' }] });
+  assert.deepEqual(blocks[5], { type: 'h', level: 2, inline: [{ text: 'Final', bold: true }] });
+  if (blocks[2].type === 'ol') { assert.equal(blocks[2].start, 1); assert.equal(blocks[2].items.length, 2); }
+  if (blocks[6].type === 'ol') assert.equal(blocks[6].start, 3);
+  assert.deepEqual(blocks[7], { type: 'p', inline: [
+    { text: 'It was ', bold: false }, { text: 'very', bold: false, italic: true }, { text: ' close, ', bold: false },
+    { text: 'truly', bold: true, italic: true }, { text: ', 3 * 4 * 5, snake_case_name.', bold: false },
+  ] });
+});
+
 test('color tags become ink runs, and unknown or unclosed tags stay text', () => {
   const blocks = parseAnswer('{premier}Premier{/premier} beat {championship}**Championship**{/championship}.\n\n- {league-one}League One{/league-one}: {red}low{/red}\n\n{green}nope{/green} {premier}open');
   assert.deepEqual(blocks[0], {

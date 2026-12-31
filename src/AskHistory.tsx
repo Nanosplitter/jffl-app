@@ -8,7 +8,7 @@ import { AskCardList } from './AskCards';
 import { ChartView, useDarkMode, type ChartHandle } from './AskCharts';
 import type { SummaryMap } from './competitions';
 import { aiConfigured } from './firebaseApp';
-import { parseAnswer, type Inline } from './history/answerText.ts';
+import { parseAnswer, type Block, type Inline } from './history/answerText.ts';
 import { AgentAborted, fitHistory, isRetryableNotice, MAX_HARD_STEPS, retryNotice, rewindLastTurn, runAgent, splitFollowUps, trimHistory, turnCount, type ModelContent } from './history/askAgent.ts';
 import { suggestionDocument, type WebSource } from './history/askSearch.ts';
 import { describeCard, managerLinks, nameMatcher, splitNames, type CardItem } from './history/askCards.ts';
@@ -60,11 +60,20 @@ function Answer({ text, links }: { text: string; links?: Map<string, string> }) 
       return className ? <span key={spot} className={className}>{body}</span> : <Fragment key={spot}>{body}</Fragment>;
     });
     const note = part.followed ? <span className="sr-only">, followed manager</span> : null;
-    return part.bold ? <strong key={position}>{pieces}{note}</strong> : <Fragment key={position}>{pieces}{note}</Fragment>;
+    const body = part.italic ? <em>{pieces}{note}</em> : <>{pieces}{note}</>;
+    return part.bold ? <strong key={position}>{body}</strong> : <Fragment key={position}>{body}</Fragment>;
   });
-  return <div className="ask-answer">{blocks.map((block, index) => block.type === 'p'
-    ? <p key={index}>{inline(block.inline)}</p>
-    : <ul key={index}>{block.items.map((item, position) => <li key={position}>{inline(item)}</li>)}</ul>)}</div>;
+  const items = (list: Inline[][]) => list.map((item, position) => <li key={position}>{inline(item)}</li>);
+  const render = (block: Block, index: number) => {
+    switch (block.type) {
+      case 'p': return <p key={index}>{inline(block.inline)}</p>;
+      case 'h': return block.level === 1 ? <h3 key={index}>{inline(block.inline)}</h3> : <h4 key={index}>{inline(block.inline)}</h4>;
+      case 'hr': return <hr key={index} />;
+      case 'ul': return <ul key={index}>{items(block.items)}</ul>;
+      case 'ol': return <ol key={index} start={block.start}>{items(block.items)}</ol>;
+    }
+  };
+  return <div className="ask-answer">{blocks.map(render)}</div>;
 }
 
 function flatOver(top: string, bottom: string): string | undefined {
